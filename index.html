@@ -19,6 +19,7 @@ main{width:100%;max-width:560px;margin:0 auto;flex:1;overflow-y:auto;padding:cla
 .stat-card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 11px;display:flex;flex-direction:column;gap:2px}
 .stat-label{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--soft)}
 .stat-card strong{font-size:clamp(17px,4.2vw,21px);line-height:1.2;font-weight:750;white-space:nowrap}
+.sky{display:block;width:100%;max-width:130px;height:auto;overflow:visible}
 .stat-detail{font-size:11px;line-height:1.25;color:var(--soft)}
 .scene{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;min-height:72px;display:flex;align-items:center}
 #msg{color:var(--ink);font-size:17px;line-height:1.4;white-space:pre-line;margin:0;width:100%}
@@ -35,6 +36,10 @@ button:disabled{opacity:.55;cursor:wait}
 .stash-menu hr{width:100%;border:0;border-top:3px solid var(--accent);margin:8px 0}
 .stash-menu button.free{border:2px dashed var(--sun)}
 .book{position:fixed;right:8px;bottom:8px;z-index:20;max-width:min(320px,90vw);max-height:60vh;overflow:auto;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:13px}
+.settings{right:auto;left:8px}
+.reset-box{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+.reset-box[hidden]{display:none}
+.reset-box>div{background:var(--panel);color:var(--ink);border-radius:12px;padding:18px;margin:16px;text-align:center}
 .book ul{margin:6px 0 0;padding-left:18px}
 .drop-manager{grid-column:1/-1;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--accent-soft)}
 .drop-manager>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:34px;padding:2px 0 8px;cursor:pointer;font-size:13px;font-weight:750;list-style:none}
@@ -97,7 +102,7 @@ button:disabled{opacity:.55;cursor:wait}
 <div id="phone">
 <main>
 <header id="status" class="hud" aria-label="Game status">
-  <section class="stat-card time-card"><span class="stat-label">TIME</span><strong id="clock">Day 1</strong><span id="daylight" class="stat-detail">Dawn · 12h daylight</span></section>
+  <section class="stat-card time-card"><span class="stat-label">TIME</span><strong id="clock">Day 1</strong><span id="daylight" class="stat-detail"></span></section>
   <section class="stat-card"><span class="stat-label">HEALTH</span><strong id="health">10 / 10</strong><span id="condition" class="stat-detail">Ready</span></section>
   <section class="stat-card"><span class="stat-label">FROM HOME</span><strong id="distance">0 km</strong><span class="stat-detail">Your position</span></section>
 </header>
@@ -109,6 +114,8 @@ button:disabled{opacity:.55;cursor:wait}
   <div id="pack" class="pack-content"></div>
 </details>
 <details id="book" class="book"><summary>📖 Recipes</summary><ul id="book-list"></ul></details>
+<details id="settings" class="book settings"><summary>⚙️ Settings</summary><button id="reset-btn" type="button">Reset Save</button></details>
+<div id="reset-box" class="reset-box" hidden><div><p>Are you sure? All progress will be lost.</p><button id="reset-no" type="button">Cancel</button> <button id="reset-yes" type="button">Reset</button></div></div>
 <div class="abandon-wrap"><button id="abandon-btn" class="abandon-btn" type="button">Abandon Journey</button></div>
 </main>
 </div>
@@ -117,11 +124,12 @@ const $=id=>document.getElementById(id),R=Math.random,ch=p=>R()<p,pick=a=>a[R()*
 const LEG={'500 m':{km:2,d:[1,2],min:1.5},'1 km':{km:4,d:[2,3],min:3},'2 km':{km:8,d:[3,5],min:6}};
 const light=()=>S.t<11.999,fits=h=>S.t+h<=12.001;
 const PREY={duck:{h:1,p:.5,st:2,m:1,flee:.5},deer:{h:2,p:.4,st:4,m:4,flee:.25},boar:{h:3,p:.4,st:4,m:4,flee:0}};
-const blank=()=>({raw:0,ready:0,fruit:0,wood:0,fibre:0,shoots:0,flint:0,cord:0,gold:0,spear:0,farrows:0,bait:0,feathers:0,hide:0,pelt:0,salted:0});
+const blank=()=>({raw:0,ready:0,fruit:0,wood:0,fibre:0,shoots:0,flint:0,cord:0,gold:0,spear:0,blunt:0,bow:0,rod:0,farrows:0,bait:0,feathers:0,hide:0,pelt:0,salted:0});
+const STACKS=['raw','ready','fruit','wood','fibre','shoots','flint','cord','gold','hide','pelt','feathers'],KIT=['spear','blunt','bow','rod','farrows','bait'];
 const U={bow:0,barbs:0,armour:0,frame:0,pelt:0};
 let S,H,L,stash=blank(),TRIP=null,WORLD=null,ACTIVE_SCREEN=null,REROUTE=null;
 let DROP_SESSION=null;
-const SAVE_KEY='dead-reckoning-survival-v1';
+const SAVE_KEY='dead-reckoning-survival-build5';
 function saveGame(){
  if(!S)return;
  try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:3,S,H,L,stash,U,TRIP,WORLD}));}catch(e){/* Storage may be unavailable in private or restricted browsing. */}
@@ -151,32 +159,42 @@ function loadGame(){
   return true;
  }catch(e){return false;}
 }
-function start(){const h=held();TRIP=null;WORLD=null;REROUTE=null;ACTIVE_SCREEN=null;S={day:1,t:0,hp:10,iron:6-h.iron,lines:0,salt:4-h.salt,meals:1-h.meals,freeMeal:1-h.meals,roll:h.roll?0:3,home:0,hungry:false,fed:false,blade:6,spearUse:0,frame:U.frame,peltBed:U.pelt,loose:null};if(S.peltBed)S.roll=0;H=blank();L=null;home('You are at Home, fed and ready.')}
-const slots=()=>(S.roll>0||S.peltBed?2:0)+(H.hide+H.pelt)*2+H.spear+H.gold+Math.ceil(S.meals+H.raw+H.ready+H.fruit/2)+['wood','fibre','shoots','flint','cord'].reduce((a,k)=>a+Math.ceil(H[k]/3),0)+Math.ceil(S.lines/3);
-const over=()=>slots()-(S.frame?4:0),load=()=>over()>10?2:over()>8?1:0;
+function start(kit={}){const h=held();TRIP=null;WORLD=null;REROUTE=null;ACTIVE_SCREEN=null;L=null;H=blank();for(const k of KIT)H[k]=kit[k]||0;
+ const meal=Math.max(0,1-h.meals);
+ S={day:1,t:0,hp:10,iron:Math.max(kit.iron||0,6-h.iron-H.farrows,0),lines:kit.lines||0,salt:Math.max(kit.salt||0,4-h.salt),meals:meal,freeMeal:meal,roll:U.pelt?0:kit.roll||(h.roll?0:3),home:0,hungry:false,fed:false,blade:6,spearUse:0,frame:U.frame,peltBed:U.pelt,loose:null};
+ home('You are at Home, fed and ready.')}
+const slots=()=>(S.roll>0||S.peltBed?2:0)+(H.hide+H.pelt)*2+H.spear+H.blunt+H.rod+H.gold+Math.ceil(S.meals+H.raw+H.ready+H.fruit/2)+['wood','fibre','shoots','flint','cord'].reduce((a,k)=>a+Math.ceil(H[k]/3),0)+Math.ceil(S.lines/3);
+const over=()=>slots()-S.frame*2,load=()=>over()>10?2:over()>8?1:0;
 const slowNote=()=>load()?`${load()>1?'Overloaded':'Laden'}: your heavy pack makes travel ${load()*25}% slower.`:'';
-const loot=()=>Object.entries(H).some(([k,v])=>k!=='salted'&&v>0);
-const tally=o=>Object.entries(o).filter(([k,v])=>k!=='salted'&&v).map(([k,v])=>`${k==='farrows'?'flint arrows':k} ${v}`).join(', ');
+const loot=()=>STACKS.some(k=>H[k]>0);
+const ICON={raw:'🥩',ready:'🍖',meals:'🥫',fruit:'🍎',salted:'🧂',wood:'🪵',fibre:'🌿',shoots:'🎋',flint:'🪨',cord:'🧵',hide:'🟫',pelt:'🐻',gold:'🪙',spear:'🔱',blunt:'🔱',bow:'🏹',rod:'🪝',farrows:'🏹',iron:'🏹',lines:'🎣',salt:'🧂',roll:'🛏️',bait:'🪱',feathers:'🪶'};
+const tally=o=>Object.entries(o).filter(([k,v])=>k!=='salted'&&v).map(([k,v])=>`${ICON[k]||''} ${k==='farrows'?'arrows':k==='blunt'?'blunt spear':k} ${v}`).join(', ');
 function fmtHours(hours){
  const total=Math.max(0,Math.round(hours*60)),h=Math.floor(total/60),m=total%60;
  return m?`${h}h ${m}m`:`${h}h`;
+}
+function skyArc(t){
+ const night=!light(),at=(h,r)=>{const a=Math.PI*(1-h/12);return[(60+r*Math.cos(a)).toFixed(1),(56-r*Math.sin(a)).toFixed(1)]};
+ const ticks=Array.from({length:13},(_,h)=>`<line x1="${at(h,43)[0]}" y1="${at(h,43)[1]}" x2="${at(h,h%3?47:49)[0]}" y2="${at(h,h%3?47:49)[1]}"/>`).join('');
+ const [x,y]=at(night?6:t,45),label=night?'Night':`${fmtHours(12-t)} of daylight left`;
+ return `<svg class="sky" viewBox="0 0 120 66" role="img" aria-label="${label}"><title>${label}</title><path d="M15 56A45 45 0 0 1 105 56" fill="none" stroke="currentColor" stroke-width="1.5"${night?' stroke-dasharray="3 4"':''}/><g stroke="currentColor">${ticks}</g><text x="${x}" y="${y}" font-size="17" text-anchor="middle" dominant-baseline="central">${night?'🌙':'☀️'}</text></svg>`;
 }
 function renderHud(){
  const elapsed=S.t;
  $('clock').textContent=`Day ${!L&&!TRIP&&S.day===1&&S.t===0&&S.home<.001?0:S.day}`;
  $('clock').title='A day has 12 hours of daylight.';
- $('daylight').textContent=light()?`${fmtHours(elapsed)} since dawn · ${fmtHours(12-S.t)} daylight left`:`${fmtHours(elapsed)} since dawn · Night`;
+ $('daylight').innerHTML=skyArc(elapsed);
  $('health').textContent=`${S.hp} / 10`;
  $('condition').textContent=S.hungry?'Hungry':S.fed?'Well fed':'Ready';
  $('distance').textContent=`${Number(S.home.toFixed(2))} km`;
 }
 function renderPack(){
- $('pack-summary').textContent=`${slots()} / ${S.frame?16:12} slots · ${S.meals} meals${load()?` · ${load()>1?'Overloaded':'Laden'}, travel ${load()*25}% slower`:''}`;
+ $('pack-summary').textContent=`${slots()} / ${12+S.frame*2} slots · ${S.meals} meals${load()?` · ${load()>1?'Overloaded':'Laden'}, travel ${load()*25}% slower`:''}`;
  const groups=[
-  ['Food',[[`Stored meals`,S.meals],[`Fresh meat`,Math.max(0,H.raw-H.salted)],[`Cooked meat`,H.ready],[`Fruit (½ meal each)`,H.fruit],[`Salted raw meat`,Math.min(H.salted,H.raw)]]],
-  ['Materials',[[`Wood`,H.wood],[`Plant fibre`,H.fibre],[`Straight shoots`,H.shoots],[`Flint`,H.flint],[`Cord`,H.cord],[`Hides`,H.hide],[`Bear pelts`,H.pelt],[`Gold`,H.gold]]],
-  ['Field kit',[[`Iron arrows`,S.iron],[`Flint arrows`,H.farrows],[`Fishing lines`,S.lines],[`Live bait`,H.bait],[`Feathers`,H.feathers],[`Spears`,H.spear],[`Salt`,S.salt]]],
-  ['Equipment',[[`Blade strikes left`,S.blade],[`Bedroll`,S.peltBed?'Bear pelt':S.roll?`${S.roll} nights`:'None'],[`Pack frame`,S.frame?'Fitted':'None']]]
+  ['Food',[[`${ICON.meals} Stored meals`,S.meals],[`${ICON.raw} Fresh meat`,Math.max(0,H.raw-H.salted)],[`${ICON.ready} Cooked meat`,H.ready],[`${ICON.fruit} Fruit (½ meal each)`,H.fruit],[`${ICON.salted} Salted raw meat`,Math.min(H.salted,H.raw)]]],
+  ['Materials',[[`${ICON.wood} Wood`,H.wood],[`${ICON.fibre} Plant fibre`,H.fibre],[`${ICON.shoots} Straight shoots`,H.shoots],[`${ICON.flint} Flint`,H.flint],[`${ICON.cord} Cord`,H.cord],[`${ICON.hide} Hides`,H.hide],[`${ICON.pelt} Bear pelts`,H.pelt],[`${ICON.gold} Gold`,H.gold]]],
+  ['Field kit',[[`${ICON.iron} Arrows`,S.iron+H.farrows],[`${ICON.lines} Fishing lines`,S.lines],[`${ICON.bait} Live bait`,H.bait],[`${ICON.feathers} Feathers`,H.feathers],[`${ICON.spear} Spears`,H.spear],[`${ICON.blunt} Blunt spears`,H.blunt],[`${ICON.rod} Fishing rod`,H.rod],[`${ICON.salt} Salt`,S.salt]]],
+  ['Equipment',[['🔱 Weapon',H.spear?'Flint spear':H.blunt?'Blunt spear':'None'],['🏹 Bow',U.bow?'Superior Bow':H.bow?'Basic Bow':'None'],[`🛏️ Bedroll`,S.peltBed?'Bear pelt':S.roll?`${S.roll} nights`:'None'],[`🎒 Pack frame`,['None','Standard (+2)','Superior (+4)'][S.frame]]]]
  ];
  $('pack').innerHTML=groups.map(([name,items])=>`<section class="pack-group"><h3>${name}</h3>${items.filter(([,v])=>v!==0&&v!==null&&v!==undefined&&v!=='').map(([label,value])=>`<p>${label}: <strong>${value}</strong></p>`).join('')||'<p>—</p>'}</section>`).join('');
  const awayFromHome=!!(S&&(S.home>.001||L||TRIP));
@@ -193,8 +211,8 @@ function dropItems(){
  return [
   ['Food','Stored meals',S,'meals'],['Food','Fresh meat',H,'raw'],['Food','Cooked meat',H,'ready'],['Food','Fruit',H,'fruit'],
   ['Materials','Wood',H,'wood'],['Materials','Plant fibre',H,'fibre'],['Materials','Straight shoots',H,'shoots'],['Materials','Flint',H,'flint'],['Materials','Cord',H,'cord'],['Materials','Hides',H,'hide'],['Materials','Bear pelts',H,'pelt'],['Materials','Gold',H,'gold'],
-  ['Materials','Spears',H,'spear'],['Field kit','Fishing lines',S,'lines']
- ].filter(item=>Number(item[2][item[3]])>0);
+  ['Materials','Spears',H,'spear'],['Materials','Blunt spears',H,'blunt'],['Field kit','Fishing rod',H,'rod'],['Field kit','Fishing lines',S,'lines']
+ ].filter(item=>Number(item[2][item[3]])>0).map(([g,n,o,k])=>[g,`${ICON[k]||''} ${n}`,o,k]);
 }
 function renderDropManager(){
  const details=document.createElement('details');details.className='drop-manager';details.open=true;
@@ -461,37 +479,38 @@ function animateToDestination(){
  animateTravellerTo(trip.toPoint,1,()=>{if(TRIP===trip)arrive();});
 }
 const held=()=>U.held||={meals:0,iron:0,salt:0,roll:0};
-const FOUND=[['meals','Stored meal'],['wood','Wood'],['fibre','Plant fibre'],['shoots','Straight shoot'],['flint','Flint'],['cord','Cord'],['hide','Hide'],['pelt','Bear pelt'],['fruit','Fruit'],['gold','Gold'],['spear','Spear'],['farrows','Flint arrow'],['lines','Fishing line']];
-const FREE=[['meals','Stored meal'],['iron','Iron arrow'],['salt','Salt'],['roll','Bedroll']];
+const FOUND=[['meals','Stored meal'],['wood','Wood'],['fibre','Plant fibre'],['shoots','Straight shoot'],['flint','Flint'],['cord','Cord'],['hide','Hide'],['pelt','Bear pelt'],['fruit','Fruit'],['gold','Gold'],['spear','Spear'],['blunt','Blunt spear'],['feathers','Feathers'],['bait','Live bait'],['rod','Fishing rod'],['farrows','Arrow'],['bow','Bow'],['lines','Fishing line']];
+const FREE=[['meals','Stored meal'],['iron','Arrow'],['salt','Salt'],['roll','Bedroll']];
 const bag=k=>k==='meals'||k==='lines'?S:H;
 function packMenu(m,saved,note){
  const h=held();saved||=JSON.stringify({S,H,stash,h});
  const again=n=>packMenu(m,saved,n);
  const rows={pack:[],stash:[]};
- const row=(side,name,count,free,fn)=>{if(count>0)rows[side].push([`${free?'★ ':''}${name} × ${count}${free?' (free)':''}`,fn,free])};
+ const row=(side,k,name,count,free,fn)=>{if(count>0)rows[side].push([`${free?'★ ':''}${ICON[k]} ${name} × ${count}${free?' (free)':''}`,fn,free])};
  const fits2=undo=>{if(over()>12){undo();return again('No room in your pack for that.')}again()};
  for(const [k,n] of FREE){
   const inPack=k==='meals'?Math.min(S.freeMeal||0,S.meals):k==='roll'?(S.roll>0?1:0):S[k];
-  row('pack',n,inPack,true,()=>{const x=Math.min(1,inPack);h[k]+=x;if(k==='roll')S.roll=0;else S[k]-=x;if(k==='meals')S.freeMeal-=x;again()});
-  row('stash',n,h[k],true,()=>{if(k==='roll'&&S.peltBed)return again('You already carry the bear pelt bedroll.');if(k==='iron'&&S.iron+H.farrows>=10)return again('Your quiver is full.');
+  row('pack',k,n,inPack,true,()=>{const x=Math.min(1,inPack);h[k]+=x;if(k==='roll')S.roll=0;else S[k]-=x;if(k==='meals')S.freeMeal-=x;again()});
+  row('stash',k,n,h[k],true,()=>{if(k==='roll'&&S.peltBed)return again('You already carry the bear pelt bedroll.');if(k==='iron'&&S.iron+H.farrows>=10)return again('Your quiver is full.');
    const x=Math.min(1,h[k]),was=S.roll;h[k]-=x;if(k==='roll')S.roll=3;else S[k]+=x;if(k==='meals')S.freeMeal=(S.freeMeal||0)+x;
    fits2(()=>{h[k]+=x;if(k==='roll')S.roll=was;else S[k]-=x;if(k==='meals')S.freeMeal-=x})});
  }
  for(const [k,n] of FOUND){
   const have=k==='meals'?S.meals-Math.min(S.freeMeal||0,S.meals):bag(k)[k];
-  row('pack',n,have,false,()=>{const x=Math.min(1,have);bag(k)[k]-=x;stash[k]=(stash[k]||0)+x;again()});
-  row('stash',n,stash[k]||0,false,()=>{if(k==='farrows'&&S.iron+H.farrows>=10)return again('Your quiver is full.');const x=Math.min(1,stash[k]);bag(k)[k]+=x;stash[k]-=x;fits2(()=>{bag(k)[k]-=x;stash[k]+=x})});
+  row('pack',k,n,have,false,()=>{const x=Math.min(1,have);bag(k)[k]-=x;stash[k]=(stash[k]||0)+x;again()});
+  row('stash',k,n,stash[k]||0,false,()=>{if(k==='farrows'&&S.iron+H.farrows>=10)return again('Your quiver is full.');const x=Math.min(1,stash[k]);bag(k)[k]+=x;stash[k]-=x;fits2(()=>{bag(k)[k]-=x;stash[k]+=x})});
  }
+ if(stash.roll>0)rows.stash.push([`${ICON.roll} Crafted bedroll × ${stash.roll}`,()=>{if(S.roll>0||S.peltBed)return again('You already carry a bedroll.');stash.roll--;S.roll=3;fits2(()=>{stash.roll++;S.roll=0})}]);
  show(`${note?note+'\n':''}Tap an item to move one across the line. ★ marks your free starting kit.`,[
   ['Confirm',()=>home(m)],
   ['Cancel',()=>{const o=JSON.parse(saved);Object.assign(S,o.S);Object.assign(H,o.H);for(const k in stash)delete stash[k];Object.assign(stash,o.stash);U.held=o.h;home(m)}]]);
  const list=document.createElement('div');list.className='stash-menu';
  const section=(title,items)=>{const t=document.createElement('strong');t.textContent=title;list.append(t,...items.map(([label,fn,free])=>{const b=document.createElement('button');b.textContent=label;b.onclick=fn;if(free)b.className='free';return b}))};
- section(`In your pack (${slots()} / ${S.frame?16:12} slots)`,rows.pack);list.append(document.createElement('hr'));section('In your Home stash',rows.stash);
+ section(`In your pack (${slots()} / ${12+S.frame*2} slots)`,rows.pack);list.append(document.createElement('hr'));section('In your Home stash',rows.stash);
  $('opts').prepend(list);
 }
-const home=m=>show(m,[['Set out',()=>setOut(()=>home(m))],['Pack and stash',()=>packMenu(m)],['Upgrade gear',shop]]);
-const UP=[['bow','Stronger bow',{gold:1,shoots:2,cord:2}],['barbs','Barbed arrowheads',{gold:1}],['armour','Hide armour',{hide:2,cord:2}]];
+const home=m=>show(m,[['Set out',()=>setOut(()=>home(m))],['Pack and stash',()=>packMenu(m)],['Craft',()=>homeCraft()],['Upgrade gear',shop]]);
+const UP=[['bow','Superior Bow',{gold:1,shoots:2,cord:2}],['barbs','Barbed arrowheads',{gold:1}],['armour','Hide armour',{hide:2,cord:2}]];
 function shop(){show(`Stored at Home: ${tally(stash)||'nothing yet'}.`,[...UP.filter(([id])=>!U[id]).map(([id,n,c])=>[`${n} (${tally(c)})`,()=>{if(Object.keys(c).some(k=>stash[k]<c[k]))return show('You do not have the materials yet.',[['Back',shop]]);for(const k in c)stash[k]-=c[k];U[id]=1;shop()}]),['Back',()=>home('You are at Home.')]])}
 function moveOn(){show('What would you like to do?',[
  ['Choose a new destination',()=>setOut(()=>moveOn())],
@@ -515,7 +534,7 @@ function chooseDistance(v,backFn){
  show(question,[...lengths.map(k=>[k,()=>chooseDestination(v,k,()=>chooseDistance(v,backFn))]),['Back',backFn]]);
 }
 function chooseDestination(v,k,backFn){
- show('Choose your destination.',[...['Hunting ground','Forage site','Water'].map(type=>[type,()=>leg(v,k,type)]),['Back',backFn]]);
+ show('Choose your destination.',[...['Hunting ground','Forage site','Water Way'].map(type=>[type,()=>leg(v,k,type)]),['Back',backFn]]);
 }
 function beginReroute(){
  if(!TRIP)return;
@@ -563,7 +582,7 @@ function reachDetour(take){
  }
  advanceTrip(!light()?'You keep to the route. It is too dark to find anything.':'You keep to the route.');
 }
-const BULK=['raw','ready','fruit','wood','fibre','shoots','flint','cord','gold','spear','hide','pelt'];
+const BULK=['raw','ready','fruit','wood','fibre','shoots','flint','cord','gold','spear','blunt','rod','hide','pelt'];
 function fit(before,then,found){
  if(over()<=12)return then();
  show(`${found?found+'\n':''}Your pack is full. Drop something, or leave the new loot.`,[
@@ -571,11 +590,11 @@ function fit(before,then,found){
   ...dropItems().map(([,n,o,k])=>[`${n}: drop 1`,()=>{o[k]-=Math.min(o[k],k==='raw'||k==='ready'?.5:1);H.salted=Math.min(H.salted,H.raw+H.ready);fit(before,then,found)}])])}
 function findTripReward(){
  const type=TRIP.type;
- const pool=()=>ch(.5)?(H.spear++,'You find a flint spear.'):(H.gold++,'You find 1 gold.');
  const none=()=>'Nothing this time.';
- if(type==='Water')return pick([()=>(H.bait+=3,'3 live bait.'),()=>(H.cord++,'1 cord.'),pool,none])();
- if(type==='Forage site')return pick([()=>(H.cord++,'1 cord.'),()=>(H.farrows+=2,'2 flint arrows.'),()=>(H.shoots+=2,'2 straight shoots.'),()=>(H.flint++,'1 flint.'),pool,none])();
- return pick([()=>(TRIP.extra=(TRIP.extra||0)+1,'Tracks of a second quarry.'),()=>(TRIP.bonus=.1,'A good vantage: +10 on your first shot.'),pool,none])();
+ const pool=()=>pick([()=>(H.spear++,'🔱 You find a flint spear.'),()=>(H.gold++,'🪙 You find 1 gold.'),none])();
+ if(type==='Water Way')return pick([()=>(H.bait+=3,'🪱 3 live bait.'),()=>(H.cord++,'🧵 1 cord.'),pool])();
+ if(type==='Forage site')return pick([()=>(H.cord++,'🧵 1 cord.'),()=>(H.farrows+=2,'🏹 2 arrows.'),()=>(H.shoots+=2,'🎋 2 straight shoots.'),()=>(H.flint++,'🪨 1 flint.'),pool])();
+ return pick([()=>(TRIP.extra=(TRIP.extra||0)+1,'Tracks of a second quarry.'),()=>(TRIP.bonus=.1,'A good vantage: +10 on your first shot.'),pool])();
 }
 function arrive(lastDetourMessage=''){
  const t=TRIP;
@@ -593,64 +612,67 @@ function arrive(lastDetourMessage=''){
  site(arrival);
 }
 const odds=p=>Math.min(.9,Math.max(.05,p+(S.fed?.05:0)-(S.hungry?.15:0)));
-const weapon=()=>S.blade?.6:H.spear?.45:.25;
-function wear(){if(S.blade)S.blade--;else if(H.spear&&++S.spearUse>1){H.spear--;S.spearUse=0}}
+const weapon=()=>.7,dmg=()=>H.spear?1:.5,armed=()=>H.spear+H.blunt>0,hasBow=()=>U.bow||H.bow>0;
+const strikeSurprise=.8;
+function wear(){const used=S.used;S.used=false;if(!used||!H.spear||!ch(.5))return'';H.spear--;H.blunt++;if(L&&L.snap.spear>0){L.snap.spear--;L.snap.blunt++}return' Your spear is blunted.'}
 const fleeOdds=p=>odds(p-load()/10);
-function lose(){H=blank();if(S.frame)U.frame=ch(.5)?0:1;if(S.peltBed)U.pelt=ch(.5)?0:1;S.frame=U.frame;S.peltBed=U.pelt;if(S.peltBed)S.roll=0;}
+const halfOf=n=>Math.floor(n/2)+(n%2&&ch(.5)?1:0);
+function defeat(msg){
+ halveHaul();
+ const stored=S.meals-Math.min(S.freeMeal||0,S.meals);stash.meals=(stash.meals||0)+stored-halfOf(Math.round(stored*2))/2;
+ bank();
+ const survive=n=>Array.from({length:n},()=>ch(.5)).filter(Boolean).length,kit={lines:survive(S.lines)};
+ for(const k of KIT)kit[k]=survive(H[k]);
+ U.frame=S.frame&&ch(.5)?S.frame:0;U.pelt=S.peltBed&&ch(.5)?1:0;
+ start(kit);show(msg,[['Continue',()=>home('You are at Home.')]]);
+}
 function abandon(){
  const previous=ACTIVE_SCREEN;
- show('Abandon this journey? You lose what you found, and may lose your pack frame or pelt bedroll.',[
-  ['Yes, abandon it',()=>{lose();WORLD=null;TRIP=null;REROUTE=null;start()}],
+ show('Abandon this journey? Half your food and materials make it Home, and each piece of gear has a 50% chance of being lost.',[
+  ['Yes, abandon it',()=>defeat('You abandon the journey. Half your food and materials make it Home.')],
   ['Back',()=>restoreScreen(previous)]
  ]);
 }
 function store(){const n=Math.min(H.salted,H.ready);if(!n)return;H.ready-=n;H.salted-=n;S.meals+=n;if(L){L.snap.ready=Math.max(0,L.snap.ready-n);L.snap.salted=Math.max(0,L.snap.salted-n)}}
-function salt(){const want=H.raw+H.ready-H.salted,n=Math.min(S.salt,Math.ceil(want));S.salt-=n;H.salted+=Math.min(n,want);L.snap.salted=Math.min(L.snap.salted+n,L.snap.raw+L.snap.ready);store();act(1,'Salted.')}
+function saltable(){return Math.min(S.salt,Math.ceil(H.raw+H.ready-H.salted))}
+function chooseSalt(){show('Salt how many meals? Each uses 1 salt.',[...Array.from({length:saltable()},(_,i)=>[`${i+1}`,()=>salt(i+1)]),['Back',()=>site('You put the salt away.')]])}
+function salt(count){const n=Math.min(count,saltable()),amount=Math.min(n,H.raw+H.ready-H.salted);S.salt-=n;H.salted+=amount;L.snap.salted=Math.min(L.snap.salted+amount,L.snap.raw+L.snap.ready);store();act(1,'Salted.')}
 function cook(){const c=Math.min(H.raw,L.snap.raw);L.snap.raw-=c;L.snap.ready+=c;H.ready+=H.raw;H.raw=0;store();act(1,'Cooked.')}
-function hurt(){S.hp-=U.armour?1:2;if(S.hp>0)return false;S.hp=0;halveHaul();bank();lose();WORLD=null;TRIP=null;show('You are badly hurt and the journey is lost. Half of what you gathered makes it Home.',[['Start again from Home',start]]);return true}
+function hurt(){S.hp-=U.armour?1:2;if(S.hp>0)return false;defeat('You are badly hurt and the journey is lost. Half your food and materials make it Home.');return true}
 function surprise(msg){const bear=L.threat==='bear';
- show(`${msg}\nThe ${L.threat} have not seen you.`.replace('bear have','bear has'),[['Surprise strike',()=>{if(ch(.8)){wear();if(bear){L.bhp-=2;fight('Your strike lands hard.')}else{L.threat=null;site('You win outright.')}}else fight('You miss.',true)}],['Slip away',flee]])}
+ show(`${msg}\nThe ${L.threat} have not seen you.`.replace('bear have','bear has'),[armed()&&['Surprise strike',()=>{S.used=true;if(ch(strikeSurprise)){if(bear){L.bhp-=dmg();fight('Your strike lands hard.')}else if(H.spear){L.threat=null;site('You win outright.'+wear())}else{L.foe=.5;fight('Your blunt spear only half does the job.',true)}}else fight('You miss.',true)}],['Slip away',flee]])}
 function fight(msg,noPay){const bear=L.threat==='bear';
- if(bear&&L.bhp<=0){L.threat=null;const before={...H},found='The bear is beaten. You take its pelt.';H.pelt++;return fit(before,()=>site(found),found)}
+ if(bear&&L.bhp<=0){L.threat=null;const before={...H},found='The bear is beaten. You take its 🐻 pelt.'+wear();H.pelt++;return fit(before,()=>site(found),found)}
  if(!bear&&!loot())return show('The bandits find nothing to take, scoff and send you on.',[['Move on',setOut]]);
  show(`${msg}\n${bear?'The bear attacks.':'Bandits confront you.'}`,[
-  ['Fight',()=>{if(ch(odds(weapon()))){wear();if(bear){L.bhp--;fight('A hit.')}else{L.threat=null;site('You win.')}}else if(!hurt())fight('You are hurt.',true)}],
+  armed()&&['Fight',()=>{S.used=true;if(bear){const hit=ch(odds(.7));if(hurt())return;if(hit)L.bhp-=dmg();fight(hit?'You hit, and the bear claws you.':'You miss, and the bear claws you.',true)}else if(ch(odds(weapon()))){L.foe=(L.foe??1)-dmg();if(L.foe<=0){L.threat=null;site('You win.'+wear())}else fight('A blunt blow. One more should do it.',true)}else if(!hurt())fight('You are hurt.',true)}],
   [bear?'Flee':'Run',()=>{if(ch(fleeOdds(bear?.75:.7)))flee();else if(!hurt())fight('You fail to get away.',true)}],
   !bear&&!noPay&&['Pay half your haul',payBandits]])}
 function halveHaul(){
- const units=[];
- for(const k of Object.keys(H)){
-  if(k==='salted')continue;
-  const food=k==='raw'||k==='ready',amount=food ? 0.5 : 1;
-  const count=food?Math.round(H[k]*2):Math.floor(H[k]);
-  for(let i=0;i<count;i++)units.push({key:k,amount});
- }
- let foodLost=0;
- for(let i=0,n=Math.ceil(units.length/2);i<n;i++){
-  const unit=units.splice(R()*units.length|0,1)[0];
-  if(!unit)break;
-  H[unit.key]=Math.max(0,H[unit.key]-unit.amount);
-  if(unit.key==='raw'||unit.key==='ready')foodLost+=unit.amount;
- }
- H.salted=Math.max(0,Math.min(H.salted-foodLost,H.raw+H.ready));
+ let food=0;
+ for(const k of STACKS){const step=k==='raw'||k==='ready'?.5:1,take=halfOf(Math.round(H[k]/step))*step;H[k]-=take;if(step<1)food+=take}
+ H.salted=Math.max(0,Math.min(H.salted-food,H.raw+H.ready));
 }
-function payBandits(){
+function payBandits(){S.used=false;
  halveHaul();
  if(L)L.fire=false;
  L=null;show('You pay half your haul and move on.',[['Choose a destination',setOut]]);
 }
-function flee(){for(const k in H)H[k]=Math.min(H[k],L.snap[k]);if(L)L.fire=false;L=null;show('You get away, leaving what you gathered here.',[['Choose a destination',setOut]])}
+function flee(){const worn=wear();for(const k in H)H[k]=Math.min(H[k],L.snap[k]);if(L)L.fire=false;L=null;show('You get away, leaving what you gathered here.'+worn,[['Choose a destination',setOut]])}
 function act(cost,msg){S.t+=cost;if(L.threat&&S.t-cost<11.999){if(L.threat==='bear'||loot())return fight(msg);}site(msg)}
 const leave=f=>()=>L.threat&&light()&&(L.threat==='bear'||loot())?fight('You cannot slip past.'):f();
-function bank(){stash.meals=(stash.meals||0)+H.raw+H.ready;H.raw=H.ready=H.salted=0;for(const k in H)stash[k]=(stash[k]||0)+H[k]}
-function walkHome(){bank();stash.meals+=Math.max(0,S.meals-(S.freeMeal||0));stash.lines=(stash.lines||0)+S.lines;U.frame=U.frame||S.frame;U.pelt=U.pelt||S.peltBed;start();home('You are safely Home, rested and restocked. What you found is stored.')}
+function bank(){stash.meals=(stash.meals||0)+H.raw+H.ready;H.raw=H.ready=H.salted=0;for(const k of STACKS){stash[k]=(stash[k]||0)+H[k];H[k]=0}}
+function walkHome(){bank();stash.meals+=Math.max(0,S.meals-(S.freeMeal||0));U.frame=Math.max(U.frame,S.frame);U.pelt=U.pelt||S.peltBed;const kit={lines:S.lines,iron:S.iron,salt:S.salt,roll:S.roll};for(const k of KIT)kit[k]=H[k];start(kit);home('You are safely Home, rested. Food and materials are in your stash.')}
 const MAKE=[['Cord',{fibre:3},()=>H.cord++],
  ['Fishing line',{cord:1},()=>S.lines++],
- ['3 flint arrows',{shoots:3,flint:1,feathers:1},()=>H.farrows+=3,()=>S.iron+H.farrows<=7],
+ ['3 arrows',{shoots:3,flint:1,feathers:1},()=>H.farrows+=3,()=>S.iron+H.farrows<=7],
  ['Flint spear',{shoots:1,flint:1},()=>H.spear++],
  ['Bedroll, needs a fire',{hide:1,cord:1},()=>S.roll=3,()=>L.fire&&!S.roll&&!S.peltBed,2],
  ['Bear pelt bedroll, needs a fire',{pelt:1,cord:1},()=>{S.peltBed=1;S.roll=0},()=>L.fire&&!S.peltBed,2],
- ['Pack frame',{shoots:2,cord:2,hide:1},()=>S.frame=1,()=>!S.frame]];
+ ['Pack frame',{shoots:2,cord:2,hide:1},()=>S.frame=1,()=>!S.frame],
+ ['Superior pack frame',{shoots:2,cord:2,pelt:1},()=>S.frame=2,()=>S.frame<2],
+ ['Bow',{shoots:1,cord:1},()=>H.bow++,()=>!U.bow&&!H.bow&&!stash.bow],
+ ['Fishing rod',{shoots:2},()=>H.rod++,()=>!H.rod&&!stash.rod]];
 $('book-list').innerHTML=[['Campfire',{wood:2}],...MAKE].map(([n,c,,,t])=>`<li><b>${n.split(',')[0]}</b>: ${tally(c)} (${t||1}h${/fire/.test(n)&&n!=='Campfire'?', needs a fire':''})</li>`).join('');
 const can=([,c,,ok])=>Object.keys(c).every(k=>H[k]>=c[k])&&(!ok||ok());
 const inTime=r=>fits(r[4]||1),craftable=r=>can(r)&&inTime(r);
@@ -658,19 +680,35 @@ function craft(){show('What will you make?',[...MAKE.filter(craftable).map(([n,c
  const carried=Object.keys(c).every(k=>L.snap[k]>=c[k]),before={...H},kit={...S};for(const k in c)H[k]-=c[k];f();
  if(over()>12){Object.assign(H,before);Object.assign(S,kit);return site('There is no room in your pack for that. Drop something first.')}
  if(carried)for(const k in H)L.snap[k]=Math.max(0,L.snap[k]+H[k]-before[k]);act(t||1,`Made: ${n.split(',')[0].toLowerCase()}.`)}]),['Back',()=>site('You put your tools away.')]])}
+const have=k=>(H[k]||0)+(stash[k]||0);
+const HOME_MAKE=[['Cord',()=>stash.cord++],['Fishing line',()=>stash.lines=(stash.lines||0)+1],['3 arrows',()=>stash.farrows+=3],['Flint spear',()=>stash.spear++],
+ ['Bedroll',()=>stash.roll=(stash.roll||0)+1],['Bear pelt bedroll',()=>{U.pelt=S.peltBed=1;S.roll=0},()=>!S.peltBed],
+ ['Bow',()=>stash.bow++,()=>!U.bow&&!have('bow')],
+ ['Pack frame',()=>U.frame=S.frame=1,()=>!S.frame],['Superior pack frame',()=>U.frame=S.frame=2,()=>S.frame<2],['Fishing rod',()=>stash.rod++,()=>!have('rod')]];
+function homeCraft(note){
+ const list=HOME_MAKE.map(([n,make,ok])=>({n,make,ok,cost:MAKE.find(r=>r[0].split(',')[0]===n)[1]})).filter(r=>(!r.ok||r.ok())&&Object.keys(r.cost).every(k=>have(k)>=r.cost[k]));
+ show(`${note?note+'\n':''}${list.length?'What will you make? Materials come from your pack and stash.':'You do not have the materials to make anything.'}`,[
+  ...list.map(r=>[`${r.n} (${tally(r.cost)})`,()=>{
+   const before={H:{...H},stash:{...stash},S:{...S},U:{...U}};
+   for(const k in r.cost){const n=Math.min(stash[k]||0,r.cost[k]);if(n)stash[k]-=n;if(r.cost[k]>n)H[k]-=r.cost[k]-n}
+   r.make();
+   if(over()>12){Object.assign(H,before.H);Object.assign(stash,before.stash);Object.assign(S,before.S);Object.assign(U,before.U);return homeCraft('There is no room in your pack to wear that.')}
+   homeCraft(`Made: ${r.n.toLowerCase()}.`)}]),
+  ['Back',()=>home('You are at Home.')]]);
+}
 function drop(){
  if(!(S&&(S.home>.001||L||TRIP)))return;
  DROP_SESSION={selected:{},steps:{}};
  renderPack();
 }
 function site(msg){const q=L.prey[0],search=L.type==='Forage site',full=over()>12;
- show(full?`${msg}\nYour pack is too full to carry. Drop something before you leave.`:[msg,slowNote()].filter(Boolean).join('\n'),[
-  ...L.prey.map((q,i)=>fits(PREY[q.q].st/(L.perfect?2:1))&&S.iron+H.farrows>0&&[`Stalk the ${q.q}${L.prey.filter(o=>o.q===q.q).length>1?` (${i+1})`:''}`,()=>{L.prey.splice(i,1);L.prey.unshift(q);S.t+=PREY[q.q].st/(L.perfect?2:1);const aim=L.bonus+(q.loose?.2:0);L.bonus=0;hunt(q.q,{hits:q.hits,aim,close:false},`A ${q.q} is in range.`)}]),
+ show(full?`${msg}\nYour pack is too full to carry. Drop something before you leave.`:[msg,L.type==='Water Way'&&!(H.rod&&S.lines)&&'Fishing needs a rod and a line.',L.prey.length&&!(hasBow()&&S.iron+H.farrows>0)&&'Hunting needs a bow and arrows.',slowNote()].filter(Boolean).join('\n'),[
+  ...L.prey.map((q,i)=>fits(PREY[q.q].st/(L.perfect?2:1))&&hasBow()&&S.iron+H.farrows>0&&[`Stalk the ${q.q}${L.prey.filter(o=>o.q===q.q).length>1?` (${i+1})`:''}`,()=>{L.prey.splice(i,1);L.prey.unshift(q);S.t+=PREY[q.q].st/(L.perfect?2:1);const aim=L.bonus+(q.loose?.2:0);L.bonus=0;hunt(q.q,{hits:q.hits,aim,close:false},`A ${q.q} is in range.`)}]),
   search&&['Forage',()=>L.searches>=3?site('This site is picked clean.'):!fits(1)?site('There is not enough daylight left to forage.'):forage()],
-  L.type==='Water'&&fits(1)&&S.lines>0&&['Cast a line',cast],
+  L.type==='Water Way'&&fits(1)&&S.lines>0&&H.rod>0&&['Cast a line',cast],
   !L.fire&&H.wood>=2&&['Build a campfire (2 wood)',()=>{H.wood-=2;L.fire=true;act(1,'The fire catches.')}],
   L.fire&&fits(1)&&H.raw>0&&['Cook your catch',cook],
-  fits(1)&&S.salt>0&&H.raw+H.ready>H.salted&&['Salt your meat and fish',salt],
+  fits(1)&&S.salt>0&&H.raw+H.ready>H.salted&&['Salt your meat and fish',chooseSalt],
   MAKE.some(craftable)&&['Craft',craft],
   S.t>=8.999&&['Sleep',()=>leave(sleepPrompt)()],
   !full&&['Move on',leave(moveOn)]])}
@@ -682,18 +720,20 @@ function sleepPrompt(){
   ['Back',()=>site('You remain at this location.') ]
  ]);
 }
-function forage(){const n=L.searches++,before={...H},lines=[];
- for(let i=0;i<2;i++){const w=['wood','fibre','shoots','flint'][R()*4|0],got=w==='flint'?(ch([.5,.35,.2][n])?1:0):[2,1,1][n];H[w]+=got;const name=w==='shoots'?'straight shoots':w;lines.push(got?`You gather ${got} ${name}.`:`You search for ${name} and find none.`)}
- if(ch(.25)){H.fruit++;lines.push('Also a piece of fruit.')}if(ch(.05)){H.gold++;lines.push('And gold!')}
- const m=lines.join(' ');fit(before,()=>act(1,m),m)}
+function forage(){const n=L.searches++,before={...H},got={};
+ const add=(k,v)=>{if(v){H[k]+=v;got[k]=(got[k]||0)+v}};
+ for(let i=0;i<2;i++){const w=['wood','fibre','shoots','flint'][R()*4|0];add(w,w==='flint'?(ch([.5,.35,.2][n])?1:0):[2,1,1][n])}
+ if(ch(.25))add('fruit',1);if(ch(.05))add('gold',1);
+ const names={fibre:'plant fibre',shoots:'straight shoots'},parts=Object.entries(got).map(([k,v])=>`${ICON[k]} ${v} ${names[k]||k}`),last=parts.pop();
+ const m=last?`You gather ${parts.length?parts.join(', ')+' and ':''}${last}.`:'You find nothing.';fit(before,()=>act(1,m),m)}
 function cast(){S.t+=1;const bait=H.bait>0;if(bait)H.bait--;if(!bait&&!ch(.6))return act(0,'No bite.');
  const big=ch(.3);show(`A ${big?'large':'small'} fish bites.`,[['Reel in',()=>{if(ch(big?.35:.1)){S.lines--;act(0,'The line breaks.')}else{const before={...H};H.raw+=big?1:.5;fit(before,()=>act(0,'Landed.'),'Landed.')}}],['Let go',()=>act(0,'You let it go.')]])}
-function hunt(q,h,msg){const p=PREY[q],need=q==='duck'?1:p.h-U.barbs,done=m=>{L.prey.shift();act(0,m)};
- const charge=()=>show('The boar charges!',[['Strike',()=>{if(ch(odds(weapon()))){wear();h.hits++;check('Your strike lands.')}else if(!hurt())hunt(q,h,'You are hurt.')}],['Flee',()=>{if(ch(fleeOdds(.7)))flee();else if(!hurt())hunt(q,h,'You are hurt.')}]]);
+function hunt(q,h,msg){const p=PREY[q],need=q==='duck'?1:p.h-U.barbs,done=m=>{L.prey.shift();act(0,m+wear())};
+ const charge=()=>show('The boar charges!',[armed()&&['Strike',()=>{S.used=true;if(ch(odds(weapon()))){h.hits+=dmg();check('Your strike lands.')}else if(!hurt())hunt(q,h,'You are hurt.')}],['Flee',()=>{if(ch(fleeOdds(.7)))flee();else if(!hurt())hunt(q,h,'You are hurt.')}]]);
  const check=m=>{if(h.hits>=need){const before={...H},found=`The ${q} is down: ${p.m} meals.`;H.raw+=p.m;q==='duck'?H.feathers++:H.hide++;return fit(before,()=>done(found),found)}hunt(q,h,m)};
- show(msg,[S.iron+H.farrows>0&&['Shoot',()=>{const iron=S.iron>0;iron?S.iron--:H.farrows--;
-   const hit=ch(Math.min(.9,p.p+h.aim+U.bow/10-(!iron&&q!=='duck'?.15:0)));h.aim+=.1;
-   if(hit){h.hits++;if(iron)S.iron++;if(h.hits>=need)return check()}else if(ch(p.flee)){S.loose={q,hits:h.hits,loose:true};return done('It escapes.')}
+ show(msg,[hasBow()&&S.iron+H.farrows>0&&['Shoot',()=>{const free=S.iron>0;free?S.iron--:H.farrows--;
+   const hit=ch(Math.min(.9,p.p+h.aim+U.bow/10));h.aim+=.1;
+   if(hit){h.hits++;free?S.iron++:H.farrows++;if(h.hits>=need)return check()}else if(ch(p.flee)){S.loose={q,hits:h.hits,loose:true};return done('It escapes.')}
    if(q==='boar'&&ch(.3))return charge();check(hit?'A hit.':'A miss.')}],
   !h.close&&fits(1)&&['Close in',()=>{h.close=true;h.aim+=.2;S.t+=1;if(ch(.2))return q==='boar'?charge():done(`You spook the ${q}.`);hunt(q,h,'You creep closer.')}],
   ['Break off',()=>done('You let it be.')]])}
@@ -711,6 +751,9 @@ if(loadGame()){
 }else start();
 window.addEventListener('pagehide',saveGame);
 $('abandon-btn').addEventListener('click',abandon);
+$('reset-btn').addEventListener('click',()=>{$('settings').open=false;$('reset-box').hidden=false});
+$('reset-no').addEventListener('click',()=>{$('reset-box').hidden=true});
+$('reset-yes').addEventListener('click',()=>{$('reset-box').hidden=true;try{localStorage.removeItem(SAVE_KEY)}catch(e){}stash=blank();Object.assign(U,{bow:0,barbs:0,armour:0,frame:0,pelt:0});delete U.held;start()});
 </script>
 </body>
 </html>
