@@ -31,8 +31,12 @@ function globe(svg){
   if(n.matches('defs,title,desc,style'))continue;
   if(n.matches('path,line')){
    let p=n;if(n.tagName==='line'){p=el('path',{d:`M${num(n,'x1')} ${num(n,'y1')}L${num(n,'x2')} ${num(n,'y2')}`});for(const a of n.attributes)if(!/^(x1|y1|x2|y2)$/.test(a.name))p.setAttribute(a.name,a.value);n.replaceWith(p);}
-   const len=p.getTotalLength(),steps=Math.max(2,Math.ceil(len/2));
-   found.push({p,flat:Array.from({length:steps+1},(_,i)=>{const q=p.getPointAtLength(len*i/steps);return[q.x,q.y];})});
+   const v=(p.getAttribute('d').match(/-?\d*\.?\d+/g)||[]).map(Number),flat=[[v[0],v[1]]];
+   for(let i=2;i<v.length;i+=2){
+    const ax=v[i-2],ay=v[i-1],dx=v[i]-ax,dy=v[i+1]-ay,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/3));
+    for(let k=1;k<=steps;k++)flat.push([ax+dx*k/steps,ay+dy*k/steps]);
+   }
+   found.push({p,flat});
   }else{
    const g=el('g',{}),a=at(n);n.replaceWith(g);g.append(n);
    // A danger badge is drawn as part of its place.
@@ -61,7 +65,7 @@ function globe(svg){
   const STEP=25,wrap=v=>((v%STEP)+STEP)%STEP,x0=cx-pan[0],y0=cy-pan[1];
   let lines='';
   for(let v=-200;v<=200;v+=STEP){
-   const x=x0+v-wrap(x0),y=y0+v-wrap(y0),run=Array.from({length:81},(_,i)=>i*5-200);
+   const x=x0+v-wrap(x0),y=y0+v-wrap(y0),run=Array.from({length:41},(_,i)=>i*10-200);
    lines+=trace(run.map(u=>[x,y0+u]))+trace(run.map(u=>[x0+u,y]));
   }
   grid.setAttribute('d',lines||'M0 0');
@@ -73,6 +77,8 @@ function globe(svg){
    g.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${k}) translate(${-a[0]} ${-a[1]})`);
   }
  }
+ let queued=0;
+ const queue=()=>{queued||=requestAnimationFrame(()=>{queued=0;draw();});};
  const limit=Math.max(0,...points.map(o=>Math.hypot(o.anchor[0]-O[0],o.anchor[1]-O[1])));
 let stopPan=()=>{};
  function recentre(){
@@ -87,7 +93,7 @@ let stopPan=()=>{};
  const roll=(dx,dy)=>{stopPan();const mag=F/(D-1)/R*zoom,next=[pan[0]+dx/mag,pan[1]+dy/mag];
   // stop once the middle of the screen has passed the furthest place
   if(Math.hypot(cx-next[0]-O[0],cy-next[1]-O[1])>limit)return;
-  pan=next;dragged=true;if(world)worldView={key,pan};draw();};
+  pan=next;dragged=true;if(world)worldView={key,pan};queue();};
  let last=null,moved=0;
  svg.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;};
  svg.onpointermove=e=>{if(!last)return;const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.hypot(dx,dy);last=[e.clientX,e.clientY];
@@ -95,7 +101,7 @@ let stopPan=()=>{};
  svg.onpointerup=svg.onpointercancel=()=>{last=null;};
  svg.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();}moved=0;},true);
  svg.tabIndex=0;svg.onkeydown=e=>{const m={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]}[e.key];if(m){e.preventDefault();roll(...m);}};
- if(me)new MutationObserver(draw).observe(me.n,{attributes:true,attributeFilter:['transform']});
+ if(me)new MutationObserver(queue).observe(me.n,{attributes:true,attributeFilter:['transform']});
  draw();
  // Title, instructions and key live behind the (i) button.
  const info=document.createElement('button'),card=document.createElement('div');

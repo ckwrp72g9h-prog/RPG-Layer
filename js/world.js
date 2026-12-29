@@ -23,6 +23,11 @@ function worldMapMarkup(t=null){
  const detours=[...WORLD.detours,...(t?.detours||[]).filter(d=>!WORLD.detours.some(w=>w.legId===d.legId&&w.index===d.index))];
  detours.forEach(d=>pts.push({x:d.x,y:d.y}));
  edgePoints.forEach(a=>pts.push(...a));
+ // Places you have heard of that are not already on the map as a node.
+ startingPlaces();
+ const heard=Object.keys(BOARD).filter(k=>k[0]==='k'&&BOARD[k]).map(k=>{const[q,r]=k.slice(1).split(',').map(Number);return{q,r,...cornerXY(q,r)}})
+  .filter(c=>ringOf(c.q,c.r)&&!WORLD.nodes.some(n=>Math.hypot(n.x-c.x,n.y-c.y)<.01));
+ pts.push(...heard);
  if(WORLD)seedFights(here());
  const dangers=Object.entries(S.danger||{}).map(([k,v])=>[cornerXY(...k.split(',').map(Number)),v]);
  dangers.forEach(([p])=>pts.push(p));
@@ -49,6 +54,10 @@ function worldMapMarkup(t=null){
   const text=current?'🚶':n.id===0?'🏠':TYPE_ICON[n.type]||n.id;
   return `<g${current?' class="here"':''}><circle cx="${p.x}" cy="${p.y}" r="12" fill="${current?'#e3ad3c':'#f8faf6'}" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" fill="#20372e" font-size="11" font-weight="700">${text}</text></g>`;
  }).join('');
+ const heardMarks=heard.map(c=>{
+  const p=mapPoint(c.x,c.y,bounds),type=typeAt(c.q,c.r);
+  return `<g><circle cx="${p.x}" cy="${p.y}" r="11" fill="#f8faf6" stroke="#60736a" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="11">${TYPE_ICON[type]}</text><title>${type}</title></g>`;
+ }).join('');
  const detourMarks=detours.map(d=>{
   const p=mapPoint(d.x,d.y,bounds),visited=d.status==='visited',skipped=d.status==='skipped',active=t&&d.legId===t.legId&&d.index===t.targetIndex;
   const fill=visited?'#3d8060':skipped?'#f4efe3':active?'#f3c95b':'#f8faf6';
@@ -59,14 +68,14 @@ function worldMapMarkup(t=null){
  let preview='';
  if(t?.toPoint){const d=pathFromPoints(previewPoints,bounds),b=mapPoint(t.toPoint.x,t.toPoint.y,bounds);preview=`<path d="${d}" class="route-halo"/><path d="${d}" class="route-line"/><circle cx="${b.x}" cy="${b.y}" r="8" fill="#fff" stroke="#a34d32" stroke-width="2.5" stroke-dasharray="3 2"/>`}
  const traveller=travellerPoint?(()=>{const p=mapPoint(travellerPoint.x,travellerPoint.y,bounds);return `<g id="journey-traveller" class="traveller" transform="translate(${p.x} ${p.y})"><circle r="12" fill="#e3ad3c" stroke="#a34d32" stroke-width="2.2"/><text y="1" font-size="14" text-anchor="middle" dominant-baseline="middle">🚶</text></g>`})():'';
- const locationCount=WORLD.nodes.length-1;
+ const locationCount=WORLD.nodes.length-1+heard.length;
  const pending=t?`<span class="map-count">${t.k} · ring ${ringOf(t.q,t.r)}</span>`:`<span class="map-count">${locationCount} place${locationCount===1?'':'s'} · ${detours.length} detour${detours.length===1?'':'s'}</span>`;
  return `<div class="map-heading"><div><strong>Journey map</strong><span class="map-subtitle">Origin: Home</span></div>${pending}</div>
  <svg class="map-art" viewBox="0 0 350 205" data-min-x="${minX}" data-min-y="${minY}" data-scale="${scale}" data-ox="${bounds.ox}" data-oy="${bounds.oy}" role="img" aria-label="Journey map showing Home, discovered locations, numbered detours and the player's position">
  <defs><pattern id="mapGrid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#8ba18b" stroke-width=".6" opacity=".3"/></pattern></defs>
  <rect width="350" height="205" rx="10" fill="var(--land)"/><rect width="350" height="205" fill="url(#mapGrid)"/>
 
- ${edges}${preview}${detourMarks}${nodes}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-12,v)}).join('')}${traveller}
+ ${edges}${heardMarks}${preview}${detourMarks}${nodes}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-12,v)}).join('')}${traveller}
  <text x="11" y="195" fill="#395347" font-size="9">N ↑</text>
  </svg>
  <div class="world-map-key"><span><i class="map-dot home"></i>You</span><span><i class="map-dot detour"></i>Detour</span><span><i class="map-dot skipped"></i>Skipped</span></div>`;
@@ -82,9 +91,11 @@ function syncMap(){
 }
 $('map-tile').onclick=()=>{setView('');if(TRIP)return;mapOpen=!mapOpen;if(mapOpen)renderWorldMap();syncMap();};
 function renderWorldMap(t=null){
- const map=$('journey-map');
- if(!WORLD||!WORLD.nodes.length){map.hidden=true;map.replaceChildren();return;}
- map.innerHTML=worldMapMarkup(t);syncMap();
+ const map=$('journey-map'),saved=WORLD;
+ // With no journey yet, draw a Home-only world without keeping it in the game state.
+ if(!WORLD||!WORLD.nodes.length)WORLD=newWorld();
+ try{map.innerHTML=worldMapMarkup(t);}finally{WORLD=saved;}
+ syncMap();
 }
 // Board: triangular grid, 500 m sides, axial corners (q,r). Home is 0,0.
 const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]],LENGTHS=['500 m','1 km','1.5 km','2 km'],BLOCKED_CHANCE=.1;
