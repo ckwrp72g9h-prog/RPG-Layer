@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dead Reckoning: survival prototype</title>
+<meta name="claude:search" content="A text-based fantasy survival game prototype shaped like a phone screen. You choose directions and destinations, take detours, hunt, fish, forage, craft, upgrade gear and sleep. Walking is simulated.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/animations.css">
+</head>
+<body>
+<div id="phone">
+<main>
+<header id="status" class="hud" aria-label="Game status">
+  <div class="hud-top">
+    <div class="hud-day"><strong id="clock">Day 1</strong><span id="daylight"></span></div>
+    <strong id="distance">Ring 0</strong>
+  </div>
+  <div class="vital health"><span>Health</span><div class="blocks" id="health-bar" aria-hidden="true"></div><strong id="health">10 / 10</strong></div>
+  <div class="vital stamina" id="stamina-row" hidden><span>Stamina</span><div class="blocks" id="stamina-bar" aria-hidden="true"></div><strong id="stamina"></strong></div>
+  <span id="condition">Ready</span>
+</header>
+<div id="middle">
+<section id="journey-map" class="journey-map" aria-label="Simulated journey map" hidden></section>
+<section class="scene"><p id="msg" aria-live="polite"></p></section>
+<div id="fight"></div>
+<details id="pack-panel" class="pack-panel">
+  <summary><span>Pack &amp; supplies</span><span id="pack-summary">0 / 12 slots</span></summary>
+  <div id="pack" class="pack-content"></div>
+</details>
+<details id="book" class="book"><summary>📖 Recipes</summary><ul id="book-list"></ul></details>
+<details id="settings" class="book settings"><summary>⚙️ Settings</summary><button id="reset-btn" type="button">Reset Save</button></details>
+<div class="abandon-wrap"><button id="abandon-btn" class="abandon-btn" type="button">Abandon Journey</button></div>
+</div>
+<div id="opts" class="choices"></div>
+<nav id="bar" aria-label="Menus"><button type="button" id="map-tile" aria-controls="journey-map" aria-expanded="false"><span id="map-hint">Map</span></button><button type="button" id="pack-tab" aria-pressed="false">Pack <span id="pack-count"></span></button><button type="button" id="more-tab" aria-pressed="false">More</button></nav>
+<div id="reset-box" class="reset-box" hidden><div><p>Are you sure? All progress will be lost.</p><button id="reset-no" type="button">Cancel</button> <button id="reset-yes" type="button">Reset</button></div></div>
+</main>
+</div>
+<script src="js/core.js"></script>
+<script src="js/state.js"></script>
+<script src="js/save.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/inventory.js"></script>
+<script src="js/crafting.js"></script>
+<script src="js/world.js"></script>
+<script src="js/travel.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/encounters.js"></script>
+<script src="js/survival.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/main.js"></script>
+<script src="js/globe.js"></script>
+</body>
+</html>
