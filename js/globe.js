@@ -1,0 +1,130 @@
+// ---- Globe view: magnifies the middle of either map, fits it in a circle and lets it be rolled ----
+(()=>{
+const box=document.getElementById('journey-map'),NS='http://www.w3.org/2000/svg';
+let worldView=null;
+// Kept out here so zoom survives the map being redrawn.
+const ZOOMS=[1,1.5,2,3];
+let zoom=1,level=1,stopZoom=()=>{};
+// Calls step with 0..1 (eased) over 250ms, and returns a way to stop it.
+function tween(step){
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches,start=performance.now();
+ let frame=requestAnimationFrame(function tick(now){
+  const t=still?1:Math.min(1,Math.max(0,(now-start)/250));step(t*(2-t));
+  if(t<1)frame=requestAnimationFrame(tick);
+ });
+ return()=>cancelAnimationFrame(frame);
+}
+const R=200,D=1.8,SEA=195,F=SEA*Math.sqrt(D*D-1);
+function globe(svg){
+ if(svg.dataset.globe)return;svg.dataset.globe=1;
+ stopZoom();zoom=level;
+ const world=svg.dataset.scale!==undefined,[x0,y0,w,h]=svg.getAttribute('viewBox').split(' ').map(Number),cx=x0+w/2,cy=world?y0+h/2:155;
+ svg.setAttribute('viewBox',`${cx-200} ${cy-200} 400 400`);
+ const el=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
+ const num=(n,k)=>+n.getAttribute(k)||0;
+ const at=n=>{const t=/translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(n.getAttribute('transform')||'');if(t)return[+t[1],+t[2]];
+  const c=n.matches('circle,text')?n:n.querySelector('circle,text');if(!c)return[cx,cy];
+  return c.tagName==='circle'?[num(c,'cx'),num(c,'cy')]:[num(c,'x'),num(c,'y')-(world?0:3)];};
+ svg.querySelectorAll(':scope>rect').forEach(n=>n.remove());
+ const paths=[],points=[],found=[];
+ for(const n of[...svg.children]){
+  if(n.matches('defs,title,desc,style'))continue;
+  if(n.matches('path,line')){
+   let p=n;if(n.tagName==='line'){p=el('path',{d:`M${num(n,'x1')} ${num(n,'y1')}L${num(n,'x2')} ${num(n,'y2')}`});for(const a of n.attributes)if(!/^(x1|y1|x2|y2)$/.test(a.name))p.setAttribute(a.name,a.value);n.replaceWith(p);}
+   const len=p.getTotalLength(),steps=Math.max(2,Math.ceil(len/2));
+   found.push({p,flat:Array.from({length:steps+1},(_,i)=>{const q=p.getPointAtLength(len*i/steps);return[q.x,q.y];})});
+  }else{
+   const g=el('g',{}),a=at(n);n.replaceWith(g);g.append(n);
+   // A danger badge is drawn as part of its place.
+   const badge=!world&&n.tagName==='g'&&!n.matches('.corner,.here');
+   // The flat map draws its badge 12 above the place.
+   const worldBadge=world&&n.querySelector('circle[stroke="#c0261d"]');
+   points.push({g,n,anchor:badge?[a[0]-14,a[1]+13]:worldBadge?[a[0],a[1]+12]:a});
+  }
+ }
+ const me=points.find(o=>o.n.id==='journey-traveller')||(world?points.find(o=>o.n.classList.contains('here')):null);
+ const O=me?at(me.n):[cx,cy],key=O.map(Math.round).join();
+ // A flat map slides under a sphere-shaped fish-eye. Only the distance from the
+ // middle of the screen is bent, so the map has no underside and never turns.
+ const HORIZON=R*Math.acos(1/D);
+ const lens=(dx,dy)=>{const d=Math.hypot(dx,dy),t=d/R,c=Math.cos(t),rho=F*Math.sin(t)/(D-c),k=d?rho/d:F/(D-1)/R;
+  return{x:cx+dx*k,y:cy+dy*k,seen:d<HORIZON,across:k,along:Math.max(0,F*(D*c-1)/((D-c)*(D-c))/R)};};
+ for(const f of found)paths.push({p:f.p,pts:f.flat});
+ const grid=el('path',{fill:'none',stroke:'#8ba18b','stroke-width':.6,opacity:.35});
+ svg.prepend(grid);
+ svg.prepend(el('circle',{cx,cy,r:SEA,fill:'var(--land)',stroke:'#8ba18b','stroke-width':2}));
+ let dragged=world&&worldView?.key===key,pan=dragged?worldView.pan:[cx-O[0],cy-O[1]];
+ const trace=pts=>{let d='',pen=false;for(const[x,y]of pts){const v=lens((x+pan[0]-cx)*zoom,(y+pan[1]-cy)*zoom);if(v.seen){d+=`${pen?'L':'M'}${v.x.toFixed(1)} ${v.y.toFixed(1)}`;pen=true;}else pen=false;}return d;};
+ function draw(){
+  if(me&&!dragged){const[x,y]=at(me.n);pan=[cx-x,cy-y];}
+  // square grid that repeats for ever in every direction
+  const STEP=25,wrap=v=>((v%STEP)+STEP)%STEP,x0=cx-pan[0],y0=cy-pan[1];
+  let lines='';
+  for(let v=-200;v<=200;v+=STEP){
+   const x=x0+v-wrap(x0),y=y0+v-wrap(y0),run=Array.from({length:81},(_,i)=>i*5-200);
+   lines+=trace(run.map(u=>[x,y0+u]))+trace(run.map(u=>[x0+u,y]));
+  }
+  grid.setAttribute('d',lines||'M0 0');
+  for(const{p,pts}of paths)p.setAttribute('d',trace(pts)||'M0 0');
+  for(const o of points){
+   const{g,n}=o,a=o===me?at(n):o.anchor,v=lens((a[0]+pan[0]-cx)*zoom,(a[1]+pan[1]-cy)*zoom);g.style.display=v.seen?'':'none';
+   // markers shrink towards the rim but always stay round and upright
+   const k=Math.pow(v.along,.7)*Math.pow(v.across,.3);
+   g.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${k}) translate(${-a[0]} ${-a[1]})`);
+  }
+ }
+ const limit=Math.max(0,...points.map(o=>Math.hypot(o.anchor[0]-O[0],o.anchor[1]-O[1])));
+let stopPan=()=>{};
+ function recentre(){
+  stopPan();if(world)worldView=null;
+  const from=pan;dragged=true;
+  stopPan=tween(e=>{
+   const[x,y]=me?at(me.n):O;pan=[from[0]+(cx-x-from[0])*e,from[1]+(cy-y-from[1])*e];
+   if(e===1)dragged=false;
+   draw();
+  });
+ }
+ const roll=(dx,dy)=>{stopPan();const mag=F/(D-1)/R*zoom,next=[pan[0]+dx/mag,pan[1]+dy/mag];
+  // stop once the middle of the screen has passed the furthest place
+  if(Math.hypot(cx-next[0]-O[0],cy-next[1]-O[1])>limit)return;
+  pan=next;dragged=true;if(world)worldView={key,pan};draw();};
+ let last=null,moved=0;
+ svg.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;};
+ svg.onpointermove=e=>{if(!last)return;const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.hypot(dx,dy);last=[e.clientX,e.clientY];
+  if(moved>8){svg.setPointerCapture(e.pointerId);const r=svg.getBoundingClientRect(),u=400/Math.min(r.width,r.height);roll(dx*u,dy*u);}};
+ svg.onpointerup=svg.onpointercancel=()=>{last=null;};
+ svg.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();}moved=0;},true);
+ svg.tabIndex=0;svg.onkeydown=e=>{const m={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]}[e.key];if(m){e.preventDefault();roll(...m);}};
+ if(me)new MutationObserver(draw).observe(me.n,{attributes:true,attributeFilter:['transform']});
+ draw();
+ // Title, instructions and key live behind the (i) button.
+ const info=document.createElement('button'),card=document.createElement('div');
+ info.type='button';info.className='map-info';info.textContent='i';info.setAttribute('aria-label','Map key and instructions');info.setAttribute('aria-expanded','false');
+ card.className='map-card';card.hidden=true;
+ card.append(...[...box.children].filter(c=>c!==svg));
+ const msg=document.getElementById('msg').textContent,hint=!world&&msg.startsWith('Tap a highlighted');
+ document.getElementById('phone').toggleAttribute('data-map-hint',hint);
+ if(hint)card.append(Object.assign(document.createElement('p'),{textContent:msg+' Drag to roll the map.'}));
+ info.onclick=()=>{card.hidden=!card.hidden;info.setAttribute('aria-expanded',!card.hidden);};
+ const centre=document.createElement('button');
+ centre.type='button';centre.className='map-centre';centre.setAttribute('aria-label','Recentre map');centre.title='Recentre map';
+ centre.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+ centre.onclick=recentre;
+ box.append(info,centre,zoomButtons(draw),card);
+}
+function zoomButtons(draw){
+ const wrap=document.createElement('div');wrap.className='map-zoom';
+ const buttons=[['+','Zoom in',1],['−','Zoom out',-1]].map(([text,label,step])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);
+  b.onclick=()=>{level=ZOOMS[ZOOMS.indexOf(level)+step]??level;sync();
+   const from=zoom;stopZoom();
+   stopZoom=tween(e=>{zoom=e===1?level:from*(level/from)**e;draw();});};
+  wrap.append(b);return{b,step};
+ });
+ const sync=()=>buttons.forEach(({b,step})=>b.disabled=ZOOMS[ZOOMS.indexOf(level)+step]===undefined);
+ sync();return wrap;
+}
+const check=()=>{const svg=box.querySelector('svg.map-art');if(svg)globe(svg);else document.getElementById('phone').removeAttribute('data-map-hint');};
+new MutationObserver(check).observe(box,{childList:true});
+check();
+})();
