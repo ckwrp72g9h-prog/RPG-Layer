@@ -140,3 +140,7 @@ main{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden;pa
 .map-zoom button{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;font-size:22px;line-height:1;touch-action:manipulation}
 .map-zoom button:disabled{cursor:default}
 .map-centre{position:absolute;left:0;top:0;z-index:1;display:grid;place-items:center;width:44px;height:44px;min-height:0;padding:0;border-radius:50%;touch-action:manipulation}
+#journey-map .corner.selected circle{stroke:var(--sun);stroke-width:5}
+.map-go{position:absolute;left:0;right:54px;bottom:0;z-index:1;width:auto;min-height:44px;background:var(--accent);border-color:var(--accent);color:var(--paper)}
+.map-go:hover:not(:disabled){background:var(--accent);border-color:var(--sun)}
+.map-card{z-index:2}

@@ -4,14 +4,7 @@ const{RULES,KINDS,SHARED}=FX,STORE='deadReckoningCombat';let saved={};try{saved=
 $('settings').insertAdjacentHTML('beforeend','<p>Fight changes apply to the next fight. Rates and groups apply to places not yet rolled or met.</p><div id="rules"></div><p id="saveNote"></p><button id="defaults">Default settings</button><button id="exportSettings">Export settings</button><button id="importSettings">Import settings</button><input id="settingsFile" type="file" accept=".json" hidden>');
 const write=()=>{try{localStorage.setItem(STORE,JSON.stringify(saved));$('saveNote').textContent='Saved.';}catch{$('saveNote').textContent='Could not save in this browser.';}};
 const save=(k,v)=>{saved[k]=v;write();};
-const SETTINGS=[
- ...[['strike','Strike cost'],['dodge','Dodge cost'],['guard','Guard cost'],['shoot','Shoot cost'],['flee','Flee cost'],['close','Close in cost'],['regen','Recovery per turn'],['restGain','Catch breath gain'],['killGain','Gain per kill'],['fed','Maximum, fed'],['hungry','Maximum, hungry']].map(([k,l])=>['Stamina',l,RULES,k]),
- ...[['strikeChance','Strike success chance %'],['shootChance','Shoot success chance %'],['guardChance','Guard success chance %'],['dodgeChance','Dodge success chance %'],['dodgeFailDamage','Damage on failed dodge %']].map(([k,l])=>['Move success',l,RULES,k]),
- ...[['sharp','Sharp spear'],['blunt','Blunt spear'],['sword','Steel Sword'],['arrow','Arrow']].flatMap(([w,name])=>[['Weak','weak or miss'],['Hit','hit'],['Crit','critical']].map(([k,l])=>[`${name} damage`,`${name}, ${l}`,RULES,w+k])),
- ['Enemy damage','Quick damage',RULES,'quickDmg'],['Enemy damage','Heavy damage',RULES,'heavyDmg'],
- ['Fleeing','Guaranteed on the turn after a failed attempt',RULES,'sureFlee'],['Fleeing','Chance, no balanced enemies %',RULES,'fleeClear'],['Fleeing','Chance, one balanced enemy %',RULES,'fleeOne'],['Fleeing','Lost per extra enemy %',RULES,'fleePer'],['Loot','Steel Sword chance %',RULES,'swordChance'],
- ['Power strike','Enabled',RULES,'powerOn'],['Power strike','Stamina cost',RULES,'power'],['Power strike','Critical chance %',RULES,'powerCrit'],
- ...Object.entries(KINDS).flatMap(([name,k])=>[['hp','Health'],['quickOn','Quick attack on'],['quick','Quick damage'],['heavyOn','Heavy attack on'],['heavy','Heavy damage'],['h','Heavy frequency %'],['noRepeat','Quick attack needed between heavies'],['block','Quick and heavy can be guarded'],['chip','Damage through a guard'],['range','Starts at range'],['aim','Aims before heavy'],['reload','Reloads after attacking'],['flee','Allies flee on death %']].filter(([key])=>key in k).map(([key,l])=>[name,l,k,key]))];
+const SETTINGS=[...FX.SETTINGS,['Loot','Steel Sword chance %',RULES,'swordChance']];
 const grids={},mirrors=[];
 // Settings saved by earlier versions used other names.
 const oldId=(head,label,key)=>key==='quickDmg'||key==='heavyDmg'?'Thug|'+label:head.endsWith(' damage')&&head!=='Enemy damage'?'Player damage|'+label:'';
@@ -26,7 +19,7 @@ const field=(box,label,obj,key,max)=>{const id='enc|'+box.dataset.id+'|'+key,l=d
  i.onchange=()=>{let v=Math.min(max,Math.max(0,+i.value||0));if(max===4)v=Math.round(v);i.value=obj[key]=v;save(id,v);};l.textContent=label;l.append(i);box.append(l);};
 const top=section('Encounters',$('rules'));top.dataset.id='all';field(top,'Warning detour %',ENC,'warn',100);
 ENC.layers.forEach((l,n)=>{const box=section(n<6?`Layer ${n+1}`:'Layer 7 and beyond',$('rules'));box.dataset.id=n;field(box,'Bear chance %',l,'bear',100);field(box,'Bandit chance %',l,'bandit',100);
- for(const o of['a','b']){const sub=document.createElement('div');sub.dataset.id=n+o;sub.innerHTML=`<b>Group ${o.toUpperCase()}</b>`;box.append(sub);for(const k of['Thug','Archer','Leader'])field(sub,k+'s',l[o],k,4);field(sub,'Weighting',l[o],'w',100);}});
+ for(const o of['a','b']){const sub=document.createElement('div');sub.dataset.id=n+o;sub.innerHTML=`<b>Group ${o.toUpperCase()}</b>`;box.append(sub);for(const k of['Thug','Brute','Shieldbearer','Archer','Leader'])field(sub,k+'s',l[o],k,4);field(sub,'Weighting',l[o],'w',100);}});
 $('defaults').onclick=()=>{try{localStorage.removeItem(STORE);}catch{}location.reload();};
 $('exportSettings').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({app:'Dead Reckoning',format:1,settings:saved},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='dead-reckoning-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('importSettings').onclick=()=>$('settingsFile').click();

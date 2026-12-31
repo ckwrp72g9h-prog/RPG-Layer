@@ -33,3 +33,20 @@ function homeCraft(note){
    homeCraft(`Made: ${r.n.toLowerCase()}.`)}]),
   ['Back',()=>home('You are at Home.')]]);
 }
+// ---- Home shop: add a row here to sell something new ----
+const SHOP=[
+ ['Shield',10,()=>U.shield,()=>U.shield=1],
+ ['Steel Sword',15,()=>H.sword||stash.sword,()=>stash.sword=1],
+ ['Plate armour',20,()=>U.plate,()=>U.plate=1]];
+function gearShop(note){
+ const gold=have('gold');
+ show(`${note?note+'\n':''}Shop. You have ${gold} gold.`,[['Back',()=>home('You are at Home.')]]);
+ const list=document.createElement('div');list.className='stash-menu';
+ for(const[name,price,owned,give]of SHOP){
+  const b=document.createElement('button');b.textContent=`${name} · ${owned()?'owned':price+' gold'}`;b.disabled=!!owned()||gold<price;
+  b.onclick=()=>{const n=Math.min(stash.gold||0,price);stash.gold-=n;H.gold-=price-n;give();
+   gearShop(name==='Steel Sword'?'Bought. The sword is in your stash: take it with Pack and stash.':`Bought: ${name.toLowerCase()}.`)};
+  list.append(b);
+ }
+ $('opts').prepend(list);
+}

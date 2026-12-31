@@ -1,0 +1,162 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Dead Reckoning: fight prototype</title>
+<meta name="claude:search" content="A turn-based fight tester for a fantasy survival game. Set health, gear, hunger and opponents, read each enemy's intent, spend stamina, or run many fights at once to check difficulty.">
+<style>
+:root{color-scheme:light;--bg:#eef0e9;--card:#fafbf7;--ink:#20372e;--soft:#647469;--line:#c9d2c6;--hp:#b8432f;--st:#c08a1e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#141b17;--card:#1f2923;--ink:#e4ece5;--soft:#9aab9e;--line:#38473d;--hp:#e06a54;--st:#e0ac44}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#141b17;--card:#1f2923;--ink:#e4ece5;--soft:#9aab9e;--line:#38473d;--hp:#e06a54;--st:#e0ac44}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Georgia,serif}
+main{max-width:460px;margin:auto;padding:14px}
+h1{font-size:20px;margin:0 0 10px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.set{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+label{font-size:13px;color:var(--soft)}
+select,button{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+button{cursor:pointer;text-align:left}
+button:disabled{opacity:.4}
+button small{display:block;color:var(--soft);font-size:11px}
+.acts{display:grid;gap:10px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:var(--hp);transition:width .4s}
+.st i{background:var(--st)}
+.run i{background:var(--soft)}
+#version{text-align:center;color:var(--soft);font-size:12px;padding:18px 0 8px;margin-top:12px;border-top:1px solid var(--line)}
+.foe.sel{outline:3px solid var(--ink)}
+.intent{font-size:13px;font-weight:bold}
+.dead{opacity:.4}
+.hit{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.pop{position:absolute;right:14px;top:4px;font:bold 24px Georgia;color:var(--hp);animation:up 1s forwards}
+@keyframes up{to{transform:translateY(-22px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hit,.pop{animation-duration:.01s}}
+dialog{width:min(520px,96vw);max-height:92vh;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}
+dialog input:not([type=checkbox]){width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px}
+.stack{display:flex;height:16px;background:var(--line);border-radius:5px;overflow:hidden}
+.won{background:#3f8a5a}
+.fled{background:var(--st)}
+.lost{background:var(--hp)}
+.stuck{background:var(--soft)}
+.key{display:inline-block;width:10px;height:10px;margin:0 4px 0 8px}
+#mid>div:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#me{margin:0}
+#feed{flex:1 1 0;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+#feed>*{margin:0;flex:none}
+#feed>[aria-live]{flex:1 0 auto}
+.line{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.line .bar{flex:1}
+.line>b:first-child{min-width:104px}
+#me{padding:6px 10px}
+#me .line>b:first-child{min-width:24px}
+#me .line>span{min-width:42px;text-align:right}
+.top{display:flex;justify-content:space-between;gap:6px}
+.top button{width:auto;padding:4px 10px}
+hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+h2{font-size:15px;margin:14px 0 4px}
+.after{color:var(--soft);font-size:13px}
+.army{display:flex;flex-direction:column;gap:4px;background:color-mix(in srgb,var(--hp) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--hp) 45%,var(--bg));border-radius:14px;padding:6px}
+.rank{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:4px 14px}
+.rank+.rank{border-top:1px dashed var(--line);padding-top:4px}
+.rankName{width:100%;font-size:11px;color:var(--soft)}
+.tile{display:flex;align-items:flex-start;gap:2px}
+.foe{position:relative;width:92px;text-align:center;border:2px solid transparent;border-radius:10px;padding:2px 3px;cursor:pointer;font-size:12px;line-height:1.2}
+.foe svg{width:36px;height:36px;fill:none;stroke:var(--hp);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.foe .fill{fill:color-mix(in srgb,var(--hp) 22%,var(--card))}
+.pair{width:120px;text-align:center}
+.pair .art{position:relative;height:44px}
+.pair .art svg{position:absolute;width:40px;height:40px;fill:none;stroke:var(--hp);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pair .back{left:28px;top:0}
+.pair .front{left:52px;top:7px}
+.pair .fill{fill:color-mix(in srgb,var(--hp) 22%,var(--card))}
+.pair .front .fill{fill:var(--card)}
+.pair .foe{width:100%;padding:0 3px;line-height:1.1;font-size:11px}
+.pair .foe .bar{height:5px;margin:1px 0}
+.rankName{line-height:1}
+.pair .intent{font-size:11px}
+.foe .intent{font-size:11px}
+.foe .bar{height:6px;margin:2px 0}
+.clash{display:flex;align-items:center;gap:8px;color:var(--soft)}
+.clash:before,.clash:after{content:"";flex:1;height:2px;background:var(--hp)}
+.clash:after{background:#5b8fbd}
+.log{max-height:300px;overflow-y:auto;padding:2px 8px;line-height:1.45}
+.log hr{margin:5px 0}
+.log details{margin-top:6px;font-size:13px;color:var(--soft)}
+.log summary{cursor:pointer;min-height:32px}
+.panel{border:2px solid var(--line);border-radius:18px;padding:7px;display:flex;flex-direction:column;gap:6px}
+.preview{display:flex;align-items:center;gap:8px;min-height:58px;border-bottom:1px solid var(--line);padding-bottom:6px;font-size:13px;line-height:1.25}
+.preview>div{flex:1}
+.moves{display:flex;justify-content:center;gap:6px}
+.moves small{display:block;font-size:11px;color:inherit}
+@keyframes gone{from{opacity:.5}to{opacity:0}}
+</style>
+<link rel="stylesheet" href="fight/fight.css">
+<main><div class="card set" id="set"></div><details class="card"><summary>Settings (start a new fight to apply)</summary><div id="rules"></div><p id="saveNote"></p><button id="reset">Reset to defaults</button><div class="row" style="margin-top:8px"><button id="exportSettings" type="button">Export settings backup</button><button id="importSettings" type="button">Import settings backup</button></div><input id="settingsFile" type="file" accept="application/json,.json" hidden></details><button id="go">Start fight</button> <button id="sim">Simulate 1,000 fights</button><button id="openCmp">Compare scenarios</button><p id="res"></p><div id="arena"></div><dialog id="cmp"><button id="closeCmp">Close</button><h2>Compare scenarios</h2><div id="scen"></div><button id="addScen">Add scenario</button><label>Fights per scenario<select id="size"><option>100</option><option selected>1000</option><option>5000</option><option>10000</option></select></label><button id="run">Run comparison</button><div id="charts" aria-live="polite"></div></dialog><footer id="version">Fight Prototype v1.22.0</footer></main>
+<script src="fight/engine.js"></script>
+<script src="fight/view.js"></script>
+<script>
+const $=id=>document.getElementById(id),conf={};let F;const{OPTS,TROOPS,QUARRY,GROUPS,KINDS,SHARED,RULES,SETTINGS,newFight,simulate}=FX;const pct=x=>Math.round(x*100)+'%';
+// Saved choices live in this browser. Storage can be blocked, so failures are caught.
+const DEFAULTS={weapon:'Steel Sword',arrows:'3 arrows',armour:'Hide armour'};
+const STORE='deadReckoningFight';let saved={};try{saved=JSON.parse(localStorage.getItem(STORE))||{};}catch{}
+const save=(k,v)=>{saved[k]=v;try{localStorage.setItem(STORE,JSON.stringify(saved));$('saveNote').textContent='Settings saved automatically in this browser. Export a backup to move them to another browser or device.';}catch{$('saveNote').textContent='Browser storage is unavailable here. Export a settings backup to keep your changes.';}};
+// Older saves stored a preset name, so turn that into counts.
+const preset=GROUPS[saved.foes]||GROUPS['3 bandits'];
+const ready=()=>{const none=!Object.keys(TROOPS).some(k=>conf[k]);$('go').disabled=$('sim').disabled=none;$('res').textContent=none?'Add at least one opponent.':'';};
+for(const[key,kind]of Object.entries(TROOPS)){const max=kind==='Bear'||kind==='Boar'||QUARRY[kind]?3:6;conf[key]=Math.min(max,Math.max(0,Math.round(+(saved[key]??preset.filter(x=>x===kind).length))||0));
+ const l=document.createElement('label'),n=document.createElement('b'),r=document.createElement('input');r.type='range';r.min=0;r.max=max;r.value=conf[key];r.style.width='100%';n.textContent=conf[key];
+ r.oninput=()=>{n.textContent=conf[key]=+r.value;save(key,conf[key]);ready();};l.append(kind+'s: ',n,r);$('set').append(l);}
+ready();
+for(const[k,v]of Object.entries(OPTS)){conf[k]=v.find(o=>String(o)===String(saved[k]))??DEFAULTS[k]??v[0];const l=document.createElement('label');l.textContent={health:'Health',weapon:'Weapon',arrows:'Arrows',bow:'Bow',armour:'Armour',shield:'Shield',hunger:'Hunger',pack:'Pack'}[k];const s=document.createElement('select');v.forEach(o=>s.add(new Option(o)));s.value=conf[k];s.onchange=()=>save(k,conf[k]=s.value);l.append(s);$('set').append(l);}
+const grids={},mirrors=[];
+// Settings saved by earlier versions used other names.
+const oldId=(head,label,key)=>key==='quickDmg'||key==='heavyDmg'?'Thug|'+label:head.endsWith(' damage')&&head!=='Enemy damage'?'Player damage|'+label:'';
+for(const[head,label,obj,key]of SETTINGS){const id=head+'|'+label;const shared=SHARED.includes(head)&&(key==='quick'||key==='heavy');const was=saved[id]??saved[oldId(head,label,key)]??(key==='noRepeat'?saved[head+'|No heavy twice in a row']:undefined)??saved['Enemies|'+head+' '+label.toLowerCase()];if(!shared&&typeof was===typeof obj[key])obj[key]=was;if(!grids[head]){const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div');h.innerHTML=`<b>${head}</b>`;h.style.padding='8px 0';g.className='set';d.append(h,g);$('rules').append(d);grids[head]=g;}
+ const l=document.createElement('label'),i=document.createElement('input'),tick=typeof obj[key]==='boolean';l.textContent=label+' ';i.type=tick?'checkbox':'number';
+ if(tick)i.checked=obj[key];else{i.min=key==='hp'?1:0;if(key.endsWith('Chance'))i.max=100;i.value=obj[key];i.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px';}
+ i.onchange=()=>{if(tick)obj[key]=i.checked;else i.value=obj[key]=Math.min(i.max===100?100:Infinity,Math.max(+i.min,Math.round(+i.value||0)));save(id,obj[key]);mirrors.forEach(m=>m());};if(shared){i.disabled=true;i.style.opacity=.6;l.append(' (set in Enemy damage)');mirrors.push(()=>i.value=obj[key]);}l.append(i);grids[head].append(l);}
+$('reset').onclick=()=>{try{localStorage.removeItem(STORE);}catch{}location.reload();};
+ $('exportSettings').onclick=()=>{const data=JSON.stringify({app:'Dead Reckoning',format:1,settings:saved},null,2),blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='dead-reckoning-settings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('saveNote').textContent='Settings backup exported.';};
+ $('importSettings').onclick=()=>$('settingsFile').click();
+ $('settingsFile').onchange=()=>{const file=$('settingsFile').files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const parsed=JSON.parse(reader.result),incoming=parsed.settings??parsed;if(!incoming||typeof incoming!=='object'||Array.isArray(incoming))throw Error('Invalid settings file');const allowed=new Set([...Object.keys(OPTS),...Object.keys(TROOPS),'foes',...SETTINGS.flatMap(([head,label,,key])=>[head+'|'+label,oldId(head,label,key)])]),clean={};for(const key of allowed)if(Object.prototype.hasOwnProperty.call(incoming,key))clean[key]=incoming[key];localStorage.setItem(STORE,JSON.stringify(clean));location.reload();}catch{$('saveNote').textContent='Could not import that file. Choose a valid Dead Reckoning settings backup.';}};reader.readAsText(file);};
+const launch=c=>{F=newFight(c);FightView.open(F,{back:FightView.close,restart:()=>launch(F.c)});};
+$('go').onclick=()=>launch({...conf});
+$('sim').onclick=()=>{const r=simulate({...conf});$('res').textContent=`Simple auto-player: won ${pct(r.win)}, fled ${pct(r.fled)}, died ${pct(r.lost)}, unfinished ${pct(r.stuck)}. A win costs ${r.cost.toFixed(1)} health.`;};
+// Comparison window. Scenarios last until the page is reloaded and never change saved settings.
+let scen=[];
+const NAMES={health:'Health',weapon:'Weapon',arrows:'Arrows',bow:'Bow',armour:'Armour',shield:'Shield',hunger:'Hunger',pack:'Pack'};
+const RULE_LIST=SETTINGS.filter(([head,,,key])=>!(SHARED.includes(head)&&(key==='quick'||key==='heavy')));
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e;};
+const choose=(opts,value,fn)=>{const s=el('select');opts.forEach(([v,t])=>s.add(new Option(t,v)));s.value=value;s.onchange=()=>fn(s.value);return s;};
+const num=(value,min,max,fn)=>{const i=el('input',{type:'number',min,value});i.onchange=()=>fn(i.value=Math.min(max,Math.max(min,Math.round(+i.value||0))));return i;};
+const change=()=>$('charts').replaceChildren();
+function render(){change();$('addScen').disabled=scen.length>=6;
+ $('scen').replaceChildren(...scen.map((x,n)=>{const set=fn=>v=>{fn(v);change();};
+  const name=el('input',{value:x.name,ariaLabel:'Scenario name'});name.oninput=()=>set(v=>x.name=v)(name.value);
+  const grid=el('div',{className:'set'},...Object.entries(TROOPS).map(([k,kind])=>el('label',{},kind+'s',num(x.c[k],0,['bear','boar','deer','duck','hare'].includes(k)?3:6,set(v=>x.c[k]=v)))),...Object.entries(OPTS).map(([k,v])=>el('label',{},NAMES[k],choose(v.map(o=>[o,o]),x.c[k],set(o=>x.c[k]=o)))));
+  const setup=el('details',{open:!!x.open},el('summary',{},'Setup'),grid);setup.ontoggle=()=>x.open=setup.open;
+  const rules=x.rules.map((rule,j)=>{const[,,obj,key]=RULE_LIST[rule[0]];
+   const which=choose(RULE_LIST.map(([h,l],k)=>[k,h+': '+l]),rule[0],k=>{const[,,o,key]=RULE_LIST[k];x.rules[j]=[+k,o[key]];render();});
+   let input;if(typeof obj[key]==='boolean'){input=el('input',{type:'checkbox',checked:rule[1]});input.onchange=()=>set(v=>rule[1]=v)(input.checked);}else input=num(rule[1],key==='hp'?1:0,key.endsWith('Chance')?100:999,set(v=>rule[1]=v));
+   return el('div',{className:'card'},which,input,el('button',{textContent:'Remove change',onclick:()=>{x.rules.splice(j,1);render();}}));});
+  const first=RULE_LIST.findIndex(a=>a[3]==='shieldChance');
+  return el('div',{className:'card'},name,setup,...rules,el('div',{className:'row'},
+   el('button',{textContent:'Add rule change',onclick:()=>{const[,,o,k]=RULE_LIST[first];x.rules.push([first,o[k]]);render();}}),
+   el('button',{textContent:'Duplicate',disabled:scen.length>=6,onclick:()=>{scen.splice(n+1,0,{...JSON.parse(JSON.stringify(x)),name:x.name+' copy'});render();}}),
+   el('button',{textContent:'Remove',disabled:scen.length<2,onclick:()=>{scen.splice(n,1);render();}})));}));}
+function withRules(rules,fn){const old=[];try{for(const[i,v]of rules){const[,,o,k]=RULE_LIST[i];old.unshift([o,k,o[k]]);o[k]=v;}return fn();}finally{for(const[o,k,v]of old)o[k]=v;}}
+$('openCmp').onclick=()=>{if(!scen.length)scen=[{name:'Scenario 1',c:{...conf},rules:[],open:true}];render();$('cmp').showModal();};
+$('closeCmp').onclick=()=>$('cmp').close();
+$('addScen').onclick=()=>{scen.push({name:'Scenario '+(scen.length+1),c:{...conf},rules:[],open:true});render();};
+$('run').onclick=async()=>{const n=+$('size').value,out=[];$('run').disabled=true;$('cmp').inert=true;$('charts').textContent='Running…';
+ try{for(const x of scen){await new Promise(done=>setTimeout(done,20));
+   out.push({x,r:Object.keys(TROOPS).some(k=>x.c[k])?withRules(x.rules,()=>simulate(x.c,n)):null});}
+  const head=x=>[el('b',{},x.name),...x.rules.map(([i,v])=>el('div',{className:'after'},`${RULE_LIST[i][0]}: ${RULE_LIST[i][1]} = ${v}`))];
+  const KEYS=[['won','win','Won'],['fled','fled','Fled'],['lost','lost','Died'],['stuck','stuck','Unfinished']],most=Math.max(1,...out.map(o=>o.r?.cost||0));
+  const bar=(cls,w)=>{const i=el('i',{className:cls});i.style.width=w*100+'%';return i;};
+  $('charts').replaceChildren(el('h2',{},'Outcomes'),el('div',{},...KEYS.map(([c,,t])=>el('span',{},el('i',{className:'key '+c}),t))),
+   ...out.map(({x,r})=>el('div',{className:'card'},...head(x),...(r?[el('div',{className:'stack'},...KEYS.map(([c,k])=>bar(c,r[k]))),el('div',{},KEYS.map(([,k,t])=>`${t} ${pct(r[k])}`).join(' · '))]:[el('div',{},'No opponents')]))),
+   el('h2',{},'Health lost per win'),
+   ...out.map(({x,r})=>el('div',{className:'card'},el('b',{},x.name),...(r&&r.win?[el('div',{className:'stack'},bar('lost',r.cost/most)),el('div',{},r.cost.toFixed(1))]:[el('div',{},'No wins')]))));
+ }finally{$('run').disabled=false;$('cmp').inert=false;}};
+</script>

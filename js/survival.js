@@ -14,7 +14,6 @@ function chooseSalt(){show('Salt how many meals? Each uses 1 salt.',[...Array.fr
 function salt(count){const n=Math.min(count,saltable()),amount=Math.min(n,H.raw+H.ready-H.salted);S.salt-=n;H.salted+=amount;L.snap.salted=Math.min(L.snap.salted+amount,L.snap.raw+L.snap.ready);store();act(prepTime(n),'Salted.')}
 function chooseCook(){show('Cook how many pieces?',[...Array.from({length:Math.ceil(H.raw)},(_,i)=>fits(prepTime(i+1))&&[`${i+1}`,()=>cook(i+1)]),['Back',()=>site('You put the food away.')]])}
 function cook(count){const n=Math.min(count,H.raw),c=Math.min(n,L.snap.raw);L.snap.raw-=c;L.snap.ready+=c;H.ready+=n;H.raw-=n;store();act(prepTime(n),'Cooked.')}
-function hurt(){S.hp-=U.armour?1:2;if(S.hp>0)return false;defeat('You are badly hurt and the journey is lost. Half your food and materials make it Home.');return true}
 function halveHaul(){
  let food=0;
  for(const k of STACKS){const step=k==='raw'||k==='ready'?.5:1,take=halfOf(Math.round(H[k]/step))*step;H[k]-=take;if(step<1)food+=take}

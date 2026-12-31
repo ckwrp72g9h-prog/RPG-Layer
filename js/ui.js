@@ -59,7 +59,7 @@ function show(msg,opts){
  syncAbandonButton();
  saveGame();
 }
-const home=m=>show(m,[['Set out',()=>setOut(()=>home(m))],['Pack and stash',()=>packMenu(m)],['Craft',()=>homeCraft()],['Upgrade gear',shop]]);
+const home=m=>show(m,[['Set out',()=>setOut(()=>home(m))],['Pack and stash',()=>packMenu(m)],['Craft',()=>homeCraft()],['Upgrade gear',shop],['Shop',()=>gearShop()]]);
 function moveOn(){show('What would you like to do?',[
  ['Choose a new destination',()=>setOut(()=>moveOn())],
  ['Walk Home',leave(walkHome)],
