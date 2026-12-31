@@ -1,0 +1,152 @@
+#arena{--bg:#eef0e9;--card:#fafbf7;--ink:#20372e;--soft:#647469;--line:#c9d2c6;--hp:#b8432f;--st:#c08a1e;color:var(--ink);font:15px/1.4 Georgia,serif}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) #arena{--bg:#141b17;--card:#1f2923;--ink:#e4ece5;--soft:#9aab9e;--line:#38473d;--hp:#e06a54;--st:#e0ac44}}
+#arena *{box-sizing:border-box}
+#arena button{min-height:0;font:inherit;padding:8px;border-radius:8px}
+@media(prefers-color-scheme:dark){}
+#arena .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+#arena .set{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#arena label{font-size:13px;color:var(--soft)}
+#arena select,#arena button{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+#arena button{cursor:pointer;text-align:left}
+#arena button:disabled{opacity:.4}
+#arena button small{display:block;color:var(--soft);font-size:11px}
+#arena .acts{display:grid;gap:10px}
+#arena .row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+#arena .bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:4px 0}
+#arena .bar i{display:block;height:100%;background:var(--hp);transition:width .4s}
+#arena .st i{background:var(--st)}
+#arena .run i{background:var(--soft)}
+#arena #version{text-align:center;color:var(--soft);font-size:12px;padding:18px 0 8px;margin-top:12px;border-top:1px solid var(--line)}
+#arena .foe.sel{outline:3px solid var(--ink)}
+#arena .intent{font-size:13px;font-weight:bold}
+#arena .dead{opacity:.4}
+#arena .hit{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#arena .pop{position:absolute;right:14px;top:4px;font:bold 24px Georgia;color:var(--hp);animation:up 1s forwards}
+@keyframes up{to{transform:translateY(-22px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#arena .hit,#arena .pop{animation-duration:.01s}
+}
+#arena .stack{display:flex;height:16px;background:var(--line);border-radius:5px;overflow:hidden}
+#arena .won{background:#3f8a5a}
+#arena .fled{background:var(--st)}
+#arena .lost{background:var(--hp)}
+#arena .stuck{background:var(--soft)}
+#arena .key{display:inline-block;width:10px;height:10px;margin:0 4px 0 8px}
+#arena.on{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;gap:6px;overflow:auto;background:var(--bg);padding:calc(env(safe-area-inset-top,0px) + 6px) max(10px,calc(50% - 230px)) calc(env(safe-area-inset-bottom,0px) + 6px)}
+#arena.on>*{flex:none;margin:0}
+#arena.on>#foes{flex:0 1 auto;min-height:110px;overflow-y:auto;padding:3px}
+#arena.on>#mid{flex:1 1 0;min-height:170px;display:flex;gap:6px}
+#arena #mid>div:first-child{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+#arena #me{margin:0}
+#arena #gear{width:146px;flex:none;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:6px}
+#arena #gear>div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12px;line-height:1.2}
+#arena #gear small{color:var(--soft);font-size:11px}
+#arena #gear svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#arena #gear .none{border-style:dashed;color:var(--soft)}
+#arena #gear .none svg{opacity:.35}
+#arena #feed{flex:1 1 0;min-height:80px;overflow-y:auto;display:flex;flex-direction:column;gap:5px}
+#arena #feed>*{margin:0;flex:none}
+#arena #feed>[aria-live]{flex:1 0 auto}
+#arena #foes .card{padding:5px 10px;margin-bottom:5px}
+#arena #foes .card:last-child{margin:0}
+#arena .line{display:flex;align-items:center;gap:10px;justify-content:space-between}
+#arena .line .bar{flex:1}
+#arena .line>b:first-child{min-width:104px}
+#arena #me{padding:6px 10px}
+#arena #me .line>b:first-child{min-width:24px}
+#arena #me .line>span{min-width:42px;text-align:right}
+#arena.on .acts{gap:5px}
+#arena.on .row{gap:5px}
+#arena.on .acts button{padding:5px 8px}
+#arena .top{display:flex;justify-content:space-between;gap:6px}
+#arena .top button{width:auto;padding:4px 10px}
+#arena hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+#arena h2{font-size:15px;margin:14px 0 4px}
+#arena .after{color:var(--soft);font-size:13px}
+#arena .army{display:flex;flex-direction:column;gap:4px;background:color-mix(in srgb,var(--hp) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--hp) 45%,var(--bg));border-radius:14px;padding:6px}
+#arena .rank{display:flex;justify-content:center;align-items:flex-start;flex-wrap:wrap;gap:4px 14px}
+#arena .rank+.rank{border-top:1px dashed var(--line);padding-top:4px}
+#arena .rankName{width:100%;font-size:11px;color:var(--soft)}
+#arena .tile{display:flex;align-items:flex-start;gap:2px}
+#arena .foe{position:relative;width:92px;text-align:center;border:2px solid transparent;border-radius:10px;padding:2px 3px;cursor:pointer;font-size:12px;line-height:1.2}
+#arena .foe svg{width:36px;height:36px;fill:none;stroke:var(--hp);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#arena .foe .fill{fill:color-mix(in srgb,var(--hp) 22%,var(--card))}
+#arena .pair{width:120px;text-align:center}
+#arena .pair .art{position:relative;height:44px}
+#arena .pair .art svg{position:absolute;width:40px;height:40px;fill:none;stroke:var(--hp);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#arena .pair .back{left:28px;top:0}
+#arena .pair .front{left:52px;top:7px}
+#arena .pair .fill{fill:color-mix(in srgb,var(--hp) 22%,var(--card))}
+#arena .pair .front .fill{fill:var(--card)}
+#arena .pair .foe{width:100%;padding:0 3px;line-height:1.1;font-size:11px}
+#arena .pair .foe .bar{height:5px;margin:1px 0}
+#arena .rankName{line-height:1}
+#arena.on{gap:4px}
+#arena.on #hero>svg{width:auto;height:136px;margin-right:auto}
+#arena .pair .intent{font-size:11px}
+#arena .foe .intent{font-size:11px}
+#arena .foe .bar{height:6px;margin:2px 0}
+#arena .clash{display:flex;align-items:center;gap:8px;color:var(--soft)}
+#arena .clash:before,#arena .clash:after{content:"";flex:1;height:2px;background:var(--hp)}
+#arena .clash:after{background:#5b8fbd}
+#arena #hero{display:flex;align-items:flex-end;gap:8px}
+#arena #hero>svg{width:50%;height:auto;fill:none;stroke:var(--ink);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#arena.on #hero #gear{width:48%;flex:none;margin-left:auto;display:flex;flex-direction:column;gap:4px}
+#arena.on #hero #gear>div{flex-direction:row;justify-content:flex-start;gap:6px;text-align:left;padding:3px 8px}
+#arena #hero #gear small{display:none}
+#arena #hero #gear svg{width:20px;height:20px;flex:none}
+#arena.on>#foes{flex:none;min-height:0}
+#arena .log{max-height:300px;overflow-y:auto;padding:2px 8px;line-height:1.45}
+#arena .log hr{margin:5px 0}
+#arena .log details{margin-top:6px;font-size:13px;color:var(--soft)}
+#arena .log summary{cursor:pointer;min-height:32px}
+#arena.on .panel>button,#arena.on .preview button.quiet{text-align:center}
+#arena.on .preview button.quiet{background:var(--card);color:var(--ink);font-weight:normal}
+#arena .panel{border:2px solid var(--line);border-radius:18px;padding:7px;display:flex;flex-direction:column;gap:6px}
+#arena .preview{display:flex;align-items:center;gap:8px;min-height:58px;border-bottom:1px solid var(--line);padding-bottom:6px;font-size:13px;line-height:1.25}
+#arena .preview>div{flex:1}
+#arena.on .preview button{width:auto;min-height:44px;padding:0 14px;background:var(--ink);color:var(--bg);font-weight:bold;border-radius:10px}
+#arena .moves{display:flex;justify-content:center;gap:6px}
+#arena.on .moves button{touch-action:manipulation;--c:var(--hp);width:32%;min-height:52px;padding:2px;border:0;text-align:center;font-size:13px;line-height:1.15;background:color-mix(in srgb,var(--c) 24%,var(--card));clip-path:polygon(11% 0,89% 0,100% 50%,89% 100%,11% 100%,0 50%)}
+#arena.on .moves.block button{--c:#5b8fbd;clip-path:none;border-radius:8px 8px 45% 45%}
+#arena.on .moves.able button{--c:var(--st);clip-path:none;border-radius:999px}
+#arena.on .moves button.off{background:var(--card);color:var(--soft)}
+#arena.on .moves button[aria-pressed=true]{background:var(--c);color:var(--bg)}
+#arena.on .moves button.off[aria-pressed=true]{background:var(--line);color:var(--ink)}
+#arena.on .moves button:focus-visible{filter:brightness(1.35);text-decoration:underline}
+#arena .moves small{display:block;font-size:11px;color:inherit}
+#arena.on>#foes{padding:0;overflow:visible;width:min(100%,max(260px,calc((100dvh - 420px)*1.06)));align-self:center}
+#arena #foes .bf{position:relative;width:100%;aspect-ratio:414/391;container-type:inline-size}
+#arena .bf .rankName{position:absolute;left:2cqw;top:1cqw;font-size:11px;color:var(--soft)}
+#arena .bf .near{position:absolute;left:0;right:0;top:36.4cqw;bottom:0;border-top:1px dashed color-mix(in srgb,var(--hp) 45%,var(--bg))}
+#arena .bf .near .rankName{left:auto;top:auto;right:2cqw;bottom:1cqw}
+#arena .bf .foe{position:absolute;width:auto;padding:0;border:0;outline:0;pointer-events:none}
+#arena .bf .foe.sel{outline:0}
+#arena .bf .foe svg{display:block;width:100%;height:auto;stroke-width:1.5}
+#arena .bf .foe svg *{pointer-events:visiblePainted}
+#arena .bf .foe.sel svg{stroke:var(--ink)}
+#arena .bf .foe:focus-visible svg{stroke:var(--ink);stroke-width:2.5}
+#arena .bf .tag{position:absolute;z-index:3;transform:translateX(-50%);min-width:23cqw;white-space:nowrap;text-align:center;font-size:12px;line-height:1.2;padding:2px 5px;border-radius:10px;border:2px solid transparent;background:var(--bg);cursor:pointer}
+#arena .bf .tag.sel{border-color:var(--ink);z-index:4}
+#arena .bf .tag .bar{height:6px;margin:2px 0}
+#arena.on #hero{position:relative;z-index:2;pointer-events:none}
+#arena.on #hero>svg{height:clamp(150px,27dvh,230px);margin-top:-12dvh}
+#arena.on #hero #gear{pointer-events:auto}
+#arena.on>#foes{background:none;border:0}
+#arena .bf .farPanel{position:absolute;left:0;right:0;top:0;height:36.4cqw;background:color-mix(in srgb,#7d8f5a 14%,var(--bg));border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0}
+#arena .bf .faint{position:absolute;height:auto;opacity:.4;fill:color-mix(in srgb,var(--hp) 22%,var(--card));stroke:var(--hp);stroke-width:3}
+#arena .bf .near{background:color-mix(in srgb,var(--hp) 12%,var(--bg));border:1px solid color-mix(in srgb,var(--hp) 45%,var(--bg));border-radius:0 0 14px 14px}
+#arena .bf .rankName,#arena .bf .near .rankName{width:auto}
+#arena .bf .foe.sb .fill{fill:var(--card)}
+#arena.on #hero>svg{--h:clamp(170px,30dvh,270px);flex:none;height:var(--h);width:calc(var(--h)*1.129);margin:calc(130px - var(--h)) -64px -4px calc(var(--h)*-.108);position:relative;z-index:3}
+#arena.on #hero #gear{width:46%;position:relative;z-index:1}
+#arena .bf .foe{transform-origin:50% 100%}
+#arena .bf .foe.dead{animation:gone 1.4s forwards;pointer-events:none}
+#arena .bf .foe.dead svg *{pointer-events:none}
+@keyframes gone{from{opacity:.5}to{opacity:0}}
+#arena .bf .farPanel:before{content:"";position:absolute;left:0;right:0;top:0;height:18.2cqw;border-radius:13px 13px 0 0;background:color-mix(in srgb,#000 16%,transparent);border-bottom:1px solid var(--line)}
+#arena .bf .rankName.ar{top:32.5cqw}
+#arena .bf .faint{opacity:.3}
+#arena .bf .faint.held{opacity:.55}
+#arena .bf .tag.flee{min-width:0;z-index:2}
+#arena.on{z-index:50}

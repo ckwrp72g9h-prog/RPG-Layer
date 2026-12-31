@@ -5,6 +5,9 @@ let worldView=null;
 // Kept out here so zoom survives the map being redrawn.
 const ZOOMS=[1,1.5,2,3];
 let zoom=1,level=1,stopZoom=()=>{};
+// Journeys pick their own zoom; other maps keep the one you chose.
+let chosen=1,legZoom=1,legKey=null;
+const clamp=z=>Math.min(ZOOMS.at(-1),Math.max(ZOOMS[0],z));
 // Calls step with 0..1 (eased) over 250ms, and returns a way to stop it.
 function tween(step){
  const still=matchMedia('(prefers-reduced-motion: reduce)').matches,start=performance.now();
@@ -17,7 +20,14 @@ function tween(step){
 const R=200,D=1.8,SEA=195,F=SEA*Math.sqrt(D*D-1);
 function globe(svg){
  if(svg.dataset.globe)return;svg.dataset.globe=1;
- stopZoom();zoom=level;
+ stopZoom();
+ const leg=svg.dataset.leg&&svg.dataset.leg+':'+svg.dataset.span;
+ // A new leg zooms to fit its length: close for 500 m, wide for 2 km.
+ if(leg&&leg!==legKey){worldView=null;legKey=leg;legZoom=clamp(130/(+svg.dataset.span||130));}
+ level=leg?legZoom:chosen;
+ // Each new walk starts centred on you, even if you dragged the map while stopped.
+ if(svg.dataset.walking)worldView=null;
+ const setLevel=z=>{level=clamp(z);if(leg)legZoom=level;else chosen=level;};
  const world=svg.dataset.scale!==undefined,[x0,y0,w,h]=svg.getAttribute('viewBox').split(' ').map(Number),cx=x0+w/2,cy=world?y0+h/2:155;
  svg.setAttribute('viewBox',`${cx-200} ${cy-200} 400 400`);
  const el=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
@@ -71,7 +81,10 @@ function globe(svg){
   grid.setAttribute('d',lines||'M0 0');
   for(const{p,pts}of paths)p.setAttribute('d',trace(pts)||'M0 0');
   for(const o of points){
-   const{g,n}=o,a=o===me?at(n):o.anchor,v=lens((a[0]+pan[0]-cx)*zoom,(a[1]+pan[1]-cy)*zoom);g.style.display=v.seen?'':'none';
+   const{g,n}=o,a=o===me?at(n):o.anchor,v=lens((a[0]+pan[0]-cx)*zoom,(a[1]+pan[1]-cy)*zoom);
+   // detours from earlier legs fade between 1.5x and 1x
+   const fade=n.classList.contains('old-detour')?Math.min(1,Math.max(0,(zoom-1)/.5)):1;
+   g.style.opacity=fade;g.style.display=v.seen&&fade?'':'none';
    // markers shrink towards the rim but always stay round and upright
    const k=Math.pow(v.along,.7)*Math.pow(v.across,.3);
    g.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${k}) translate(${-a[0]} ${-a[1]})`);
@@ -94,11 +107,26 @@ let stopPan=()=>{};
   // stop once the middle of the screen has passed the furthest place
   if(Math.hypot(cx-next[0]-O[0],cy-next[1]-O[1])>limit)return;
   pan=next;dragged=true;if(world)worldView={key,pan};queue();};
- let last=null,moved=0;
- svg.onpointerdown=e=>{last=[e.clientX,e.clientY];moved=0;};
- svg.onpointermove=e=>{if(!last)return;const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.hypot(dx,dy);last=[e.clientX,e.clientY];
-  if(moved>8){svg.setPointerCapture(e.pointerId);const r=svg.getBoundingClientRect(),u=400/Math.min(r.width,r.height);roll(dx*u,dy*u);}};
- svg.onpointerup=svg.onpointercancel=()=>{last=null;};
+ const pointers=new Map();let pinch=null,moved=0;
+ const gap=()=>{const[a,b]=[...pointers.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1;};
+ // Pinch and wheel follow the fingers directly, with no transition.
+ const zoomTo=z=>{stopZoom();setLevel(z);zoom=level;controls.sync();queue();};
+ svg.onpointerdown=e=>{
+  if(e.isPrimary){pointers.clear();pinch=null;moved=0;}
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pointers.size===2){pinch={gap:gap(),zoom};moved=99;for(const id of pointers.keys())svg.setPointerCapture(id);}
+ };
+ svg.onpointermove=e=>{
+  const last=pointers.get(e.pointerId);if(!last)return;
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  // after a pinch, the finger left behind does not drag
+  if(pinch){if(pointers.size>1)zoomTo(pinch.zoom*gap()/pinch.gap);return;}
+  const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.hypot(dx,dy);
+  if(moved>8){svg.setPointerCapture(e.pointerId);const r=svg.getBoundingClientRect(),u=400/Math.min(r.width,r.height);roll(dx*u,dy*u);}
+ };
+ svg.onpointerup=svg.onpointercancel=e=>{pointers.delete(e.pointerId);};
+ // Mouse wheel, and trackpad pinch (which arrives as a wheel with ctrlKey).
+ svg.addEventListener('wheel',e=>{e.preventDefault();zoomTo(zoom*Math.exp(-e.deltaY*(e.deltaMode?16:1)*(e.ctrlKey?.01:.002)));},{passive:false});
  svg.addEventListener('click',e=>{if(moved>8){e.stopPropagation();e.preventDefault();}moved=0;},true);
  svg.tabIndex=0;svg.onkeydown=e=>{const m={ArrowLeft:[30,0],ArrowRight:[-30,0],ArrowUp:[0,30],ArrowDown:[0,-30]}[e.key];if(m){e.preventDefault();roll(...m);}};
  if(me)new MutationObserver(queue).observe(me.n,{attributes:true,attributeFilter:['transform']});
@@ -116,19 +144,22 @@ let stopPan=()=>{};
  centre.type='button';centre.className='map-centre';centre.setAttribute('aria-label','Recentre map');centre.title='Recentre map';
  centre.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
  centre.onclick=recentre;
- box.append(info,centre,zoomButtons(draw),card);
+ const controls=zoomButtons(draw,setLevel);
+ box.append(info,centre,controls,card);
+ if(zoom!==level){const from=zoom;stopZoom=tween(e=>{zoom=e===1?level:from*(level/from)**e;draw();});}
 }
-function zoomButtons(draw){
+function zoomButtons(draw,setLevel){
+ const next=step=>step>0?ZOOMS.find(z=>z>level+.01):ZOOMS.findLast(z=>z<level-.01);
  const wrap=document.createElement('div');wrap.className='map-zoom';
  const buttons=[['+','Zoom in',1],['−','Zoom out',-1]].map(([text,label,step])=>{
   const b=document.createElement('button');b.type='button';b.textContent=text;b.setAttribute('aria-label',label);
-  b.onclick=()=>{level=ZOOMS[ZOOMS.indexOf(level)+step]??level;sync();
+  b.onclick=()=>{setLevel(next(step)??level);sync();
    const from=zoom;stopZoom();
    stopZoom=tween(e=>{zoom=e===1?level:from*(level/from)**e;draw();});};
   wrap.append(b);return{b,step};
  });
- const sync=()=>buttons.forEach(({b,step})=>b.disabled=ZOOMS[ZOOMS.indexOf(level)+step]===undefined);
- sync();return wrap;
+ const sync=()=>buttons.forEach(({b,step})=>b.disabled=next(step)===undefined);
+ sync();wrap.sync=sync;return wrap;
 }
 const check=()=>{const svg=box.querySelector('svg.map-art');if(svg)globe(svg);else document.getElementById('phone').removeAttribute('data-map-hint');};
 new MutationObserver(check).observe(box,{childList:true});

@@ -1,4 +1,4 @@
-const LEG={'500 m':{km:2,d:[1,2],min:1.5},'1 km':{km:4,d:[2,3],min:3},'1.5 km':{km:6,d:[2,4],min:4.5},'2 km':{km:8,d:[3,5],min:6}};
+const LEG={'500 m':{km:2,d:[0,1],min:1.5},'1 km':{km:4,d:[1,2],min:3},'1.5 km':{km:6,d:[2,4],min:4.5},'2 km':{km:8,d:[3,5],min:6}};
 function showTravel(){
  if(!TRIP)return;
  TRIP.phase='travel';
@@ -12,6 +12,7 @@ function showTravel(){
  renderWorldMap(TRIP);
  saveGame();
  // Travel begins automatically, but the character will stop at the first detour.
+ if(!TRIP.n)return animateToDestination();
  moveToDetour(0,'You set off.');
 }
 function animateTravellerTo(target,targetFraction,onComplete){
@@ -89,7 +90,7 @@ function animateToDestination(){
  if(!TRIP)return;
  const trip=TRIP;
  trip.phase='moving-to-destination';trip.targetIndex=null;
- const message=heading()+'\nYou leave the final detour and continue along the route to your destination…';
+ const message=heading()+(trip.n?'\nYou leave the final detour and continue along the route to your destination…':'\nYou walk straight to your destination…');
  noteScreen(message,()=>animateToDestination());
  renderHud();renderPack();renderWorldMap(trip);
  $('msg').textContent=message;
@@ -102,13 +103,12 @@ function setOut(backFn){
  if(!WORLD)WORLD=newWorld();
  show('Tap a highlighted corner on the map: up to 2 km in a straight line.',[['Back',back]]);
  ACTIVE_SCREEN.resume=()=>setOut(back);
- showPicker(pickerMarkup(),(q,r)=>pickCorner(q,r,()=>setOut(back)));
+ showPicker(pickerMarkup(),pickCorner,(q,r)=>{
+  const c=here();
+  return `Set off · ${LENGTHS[ringOf(q-c.q,r-c.r)-1]} · ${!ringOf(q,r)?'Home':known(q,r)?typeAt(q,r).toLowerCase():'unknown place'}`;
+ });
 }
-function pickCorner(q,r,backFn){
- const c=here(),k=LENGTHS[ringOf(q-c.q,r-c.r)-1];
- if(!ringOf(q,r))return show(`Travel ${k} to Home and end the journey?`,[['Set off',()=>leg(q,r,'Home')],['Back',backFn]]);
- show(`Ring ${ringOf(q,r)}, ${k} away: ${known(q,r)?typeAt(q,r).toLowerCase():'unknown place'}.`,[['Set off',()=>leg(q,r,typeAt(q,r))],['Back',backFn]]);
-}
+function pickCorner(q,r){leg(q,r,ringOf(q,r)?typeAt(q,r):'Home');}
 // Diamond: the 500 m grid segment nearest you (just ahead on a tie) and the corner either side.
 function diamond(pos,to){
  const dx=to.x-pos.x,dy=to.y-pos.y,len=Math.hypot(dx,dy)||1,at={x:pos.x+dx/len*.001,y:pos.y+dy/len*.001};
@@ -130,7 +130,7 @@ function redirect(free,backFn){
   const end=cornerXY(q,r),dist=Math.hypot(end.x-pos.x,end.y-pos.y);
   if(!free)S.t+=1;
   leg(q,r,typeAt(q,r),{point:pos,dist,paid:t.paid||!free,path:[...(t.path||[t.fromPoint]),pos]});
- });
+ },(q,r)=>{const end=cornerXY(q,r);return `Redirect here · ${Math.round(Math.hypot(end.x-pos.x,end.y-pos.y)*1000)} m`;});
 }
 function leg(q,r,type,via){
  // Leaving the current location is committed only after the destination is chosen.
@@ -146,7 +146,9 @@ function leg(q,r,type,via){
  // Rolled once per location each journey, day or night. Warnings only work in daylight.
  if(ring&&!(key in S.threats))S.threats[key]=x<b?'bear':x<b+m?'bandits':null;
  const threat=ring?S.threats[key]:null;
- WORLD.detours ||= [];WORLD.nextLegId=(WORLD.nextLegId||0)+1;const legId=WORLD.nextLegId;const detours=Array.from({length:n},(_,index)=>{const f=(index+1)/(n+1);let point;point={x:fromPoint.x+(toPoint.x-fromPoint.x)*f,y:fromPoint.y+(toPoint.y-fromPoint.y)*f};return{legId,index,fraction:f,x:point.x,y:point.y,status:'pending'};});TRIP={full,min:full*.75,paid:via?.paid,path:via?.path,known:known(q,r),q,r,k,type,n,from,to,fromPoint,toPoint,threat,warnAt:threat&&ch(ENC.warn/100)?(R()*n|0):-1,i:0,taken:0,warned:false,extra:0,bonus:0,elapsed:0,phase:'travel',legId,detours,travellerPoint:{...fromPoint},progressFraction:0};
+ // A threat already marked on your map counts as warned, with no second warning.
+ const marked=!!threat&&S.danger?.[key]===threat;
+ WORLD.detours ||= [];WORLD.nextLegId=(WORLD.nextLegId||0)+1;const legId=WORLD.nextLegId;const detours=Array.from({length:n},(_,index)=>{const f=(index+1)/(n+1);let point;point={x:fromPoint.x+(toPoint.x-fromPoint.x)*f,y:fromPoint.y+(toPoint.y-fromPoint.y)*f};return{legId,index,fraction:f,x:point.x,y:point.y,status:'pending'};});TRIP={full,min:full*.75,paid:via?.paid,path:via?.path,known:known(q,r),q,r,k,type,n,from,to,fromPoint,toPoint,threat,warnAt:threat&&!marked&&ch(ENC.warn/100)?(R()*n|0):-1,i:0,taken:0,warned:marked,extra:0,bonus:0,elapsed:0,phase:'travel',legId,detours,travellerPoint:{...fromPoint},progressFraction:0};
  showTravel();
 }
 function showWarning(){
@@ -183,16 +185,19 @@ function findTripReward(){
 }
 function arrive(lastDetourMessage=''){
  const t=TRIP;
+ if(!t.n)S.t+=t.min*(1+.25*load());
  if(t.q===0&&t.r===0){TRIP=null;return walkHome();}
+ const origin=here();
  if(WORLD&&t.toPoint){let found=WORLD.nodes.find(n=>Math.hypot(n.x-t.toPoint.x,n.y-t.toPoint.y)<.05);let id;if(found){id=found.id;}else{id=WORLD.nodes.length;WORLD.nodes.push({id,q:t.q,r:t.r,x:t.toPoint.x,y:t.toPoint.y,label:t.type,type:t.type});}if(WORLD.currentId!==id){if(t.v===0)WORLD.edges.push({from:WORLD.currentId,to:id,kind:'arc',radius:t.from,startAngle:t.fromBearing,delta:t.toBearing-t.fromBearing});else WORLD.edges.push({from:WORLD.currentId,to:id,kind:'line',path:t.path});}WORLD.currentId=id;}
  
  const perfect=ch(.25);
- const key=t.q+','+t.r,back=here().q===t.q&&here().r===t.r,learned=back?(typeAt(t.q,t.r),BOARD['k'+key]=1,''):reveal(t.q,t.r);
+ const key=t.q+','+t.r,back=origin.q===t.q&&origin.r===t.r,learned=back?(typeAt(t.q,t.r),BOARD['k'+key]=1,''):reveal(t.q,t.r);
  L={key,type:t.type,perfect,threat:t.threat,warned:t.warned,snap:{...H},searches:S.searched?.[key]||0,bhp:3,prey:[],bonus:t.bonus,fire:false};
  if(t.type==='Hunting ground'){
-  const one=()=>{const x=R();return{q:x<.4?'duck':x<.75?'deer':'boar',hits:0}};
-  L.prey=[one()];for(let i=0;i<(t.extra||0);i++)L.prey.push(one());if(S.loose){L.prey[0]=S.loose;S.loose=null;}
+  const one=()=>{const x=R();return{q:x<.3?'duck':x<.5?'hare':x<.8?'deer':'boar',hits:0}};
+  L.prey=[one()];for(let i=0;i<(t.extra||0);i++)L.prey.push(one());
  }
+ L.prey.unshift(...(S.moved?.[key]||[]));
  TRIP=null;
  const arrival=`You arrive at the ${L.type.toLowerCase()}.${perfect?' A perfect arrival.':''}`+learned;
  if(L.threat&&perfect&&L.warned&&light())return surprise(arrival);
