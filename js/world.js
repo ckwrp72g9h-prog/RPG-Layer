@@ -52,11 +52,11 @@ function worldMapMarkup(t=null){
  const nodes=WORLD.nodes.map(n=>{
   const p=mapPoint(n.x,n.y,bounds),current=!t&&n.id===WORLD.currentId;
   const text=current?'🚶':n.id===0?'🏠':TYPE_ICON[n.type]||n.id;
-  return `<g${current?' class="here"':''}><circle cx="${p.x}" cy="${p.y}" r="12" fill="${current?'#e3ad3c':'#f8faf6'}" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" fill="#20372e" font-size="11" font-weight="700">${text}</text></g>`;
+  return `<g${current?' class="here"':''}><circle cx="${p.x}" cy="${p.y}" r="8" fill="${current?'#e3ad3c':'#f8faf6'}" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+3}" text-anchor="middle" fill="#20372e" font-size="9" font-weight="700">${text}</text></g>`;
  }).join('');
  const heardMarks=heard.map(c=>{
   const p=mapPoint(c.x,c.y,bounds),type=typeAt(c.q,c.r);
-  return `<g><circle cx="${p.x}" cy="${p.y}" r="11" fill="#f8faf6" stroke="#60736a" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="11">${TYPE_ICON[type]}</text><title>${type}</title></g>`;
+  return `<g><circle cx="${p.x}" cy="${p.y}" r="7.5" fill="#f8faf6" stroke="#60736a" stroke-width="1.5" stroke-dasharray="3 2"/><text x="${p.x}" y="${p.y+3}" text-anchor="middle" font-size="8">${TYPE_ICON[type]}</text><title>${type}</title></g>`;
  }).join('');
  const detourMarks=detours.map(d=>{
   const p=mapPoint(d.x,d.y,bounds),visited=d.status==='visited',skipped=d.status==='skipped',active=t&&d.legId===t.legId&&d.index===t.targetIndex;
@@ -66,7 +66,7 @@ function worldMapMarkup(t=null){
   return `<g${t&&d.legId===t.legId?'':' class="old-detour"'}><circle cx="${p.x}" cy="${p.y}" r="${active?9:7.5}" fill="${fill}" stroke="${stroke}" stroke-width="${active?2.8:2}" ${skipped?'stroke-dasharray="2.5 1.8"':''}/><text x="${p.x}" y="${p.y+2.6}" text-anchor="middle" fill="${ink}" font-size="7.5" font-weight="800">${d.index+1}</text></g>`;
  }).join('');
  let preview='',target='';
- if(t?.toPoint){const d=pathFromPoints(previewPoints,bounds),b=mapPoint(t.toPoint.x,t.toPoint.y,bounds);preview=`<path d="${d}" class="route-halo"/><path d="${d}" class="route-line"/><circle cx="${b.x}" cy="${b.y}" r="8" fill="#fff" stroke="#a34d32" stroke-width="2.5" stroke-dasharray="3 2"/>`;target=`<circle cx="${b.x}" cy="${b.y}" r="14" fill="none" stroke="#a34d32" stroke-width="2.5" stroke-dasharray="3 2"/>`}
+ if(t?.toPoint){const d=pathFromPoints(previewPoints,bounds),b=mapPoint(t.toPoint.x,t.toPoint.y,bounds);preview=`<path d="${d}" class="route-halo"/><path d="${d}" class="route-line"/><circle cx="${b.x}" cy="${b.y}" r="6" fill="#fff" stroke="#a34d32" stroke-width="2" stroke-dasharray="3 2"/>`;target=`<circle cx="${b.x}" cy="${b.y}" r="10" fill="none" stroke="#a34d32" stroke-width="2.5" stroke-dasharray="3 2"/>`}
  const traveller=travellerPoint?(()=>{const p=mapPoint(travellerPoint.x,travellerPoint.y,bounds);return `<g id="journey-traveller" class="traveller" transform="translate(${p.x} ${p.y})"><circle r="12" fill="#e3ad3c" stroke="#a34d32" stroke-width="2.2"/><text y="1" font-size="14" text-anchor="middle" dominant-baseline="middle">🚶</text></g>`})():'';
  const locationCount=WORLD.nodes.length-1+heard.length;
  const pending=t?`<span class="map-count">${t.k} · ring ${ringOf(t.q,t.r)}</span>`:`<span class="map-count">${locationCount} place${locationCount===1?'':'s'} · ${detours.length} detour${detours.length===1?'':'s'}</span>`;
@@ -75,7 +75,7 @@ function worldMapMarkup(t=null){
  <defs><pattern id="mapGrid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#8ba18b" stroke-width=".6" opacity=".3"/></pattern></defs>
  <rect width="350" height="205" rx="10" fill="var(--land)"/><rect width="350" height="205" fill="url(#mapGrid)"/>
 
- ${edges}${preview}${detourMarks}${heardMarks}${nodes}${target}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-12,v)}).join('')}${traveller}
+ ${edges}${preview}${detourMarks}${heardMarks}${nodes}${target}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-9,v)}).join('')}${traveller}
  <text x="11" y="195" fill="#395347" font-size="9">N ↑</text>
  </svg>
  <div class="world-map-key"><span><i class="map-dot home"></i>You</span><span><i class="map-dot detour"></i>Detour</span><span><i class="map-dot skipped"></i>Skipped</span></div>`;
@@ -122,7 +122,7 @@ function reveal(q,r){
 }
 const DANGER={bear:'🐻',bandits:'🗡️'};
 function markDanger(key,kind){(S.danger||={})[key]=kind;}
-const dangerBadge=(x,y,kind)=>`<g><circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#c0261d" stroke-width="2.5"/><text x="${x}" y="${y+3.5}" text-anchor="middle" font-size="10">${DANGER[kind]}</text></g>`;
+const dangerBadge=(x,y,kind)=>`<g><circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="#c0261d" stroke-width="2.5"/><text x="${x}" y="${y+3}" text-anchor="middle" font-size="8">${DANGER[kind]}</text></g>`;
 function pickerMarkup(via){
  startingPlaces();
  seedFights(via?via.c:here());
@@ -134,16 +134,17 @@ function pickerMarkup(via){
   const Q=c.q+q,Rr=c.r+r,p=px(Q,Rr),n=ringOf(q,r),target=via?via.keys.has(Q+','+Rr):n&&(!q||!r||!(q+r)),off=blocked(Q,Rr),ring=ringOf(Q,Rr);
   if(off)continue;
   const icon=known(Q,Rr)?TYPE_ICON[typeAt(Q,Rr)]:'';
-  const danger=S.danger?.[Q+','+Rr];if(danger)marks+=dangerBadge(p.x+14,p.y-13,danger);
-  const me=!n&&!via,text=me?'🚶':ring?(target?ring+icon:icon||String(ring)):'🏠';
-  if(target)dots+=`<g class="corner" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" aria-label="${ring?'Ring '+ring:'Home'}, ${via?'redirect':LENGTHS[n-1]+' away'}${danger?', '+danger:''}" style="cursor:pointer"><circle cx="${p.x}" cy="${p.y}" r="15" fill="#fff" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+4}" text-anchor="middle" font-size="11" font-weight="700" fill="#20372e">${text}</text></g>`;
-  else dots+=`<circle cx="${p.x}" cy="${p.y}" r="15" fill="${me?'#e3ad3c':'#b9c4bb'}" stroke="${me?'#a34d32':'none'}" stroke-width="2"/><text x="${p.x}" y="${p.y+3}" text-anchor="middle" font-size="11" font-weight="700" fill="#20372e">${text}</text>`;
+  const danger=S.danger?.[Q+','+Rr];if(danger)marks+=dangerBadge(p.x+10,p.y-9,danger);
+  const me=!n&&!via,text=me?'🚶':ring?icon:'🏠';
+  const hit=`<circle cx="${p.x}" cy="${p.y}" r="15" fill="transparent"/>`;
+  if(target)dots+=`<g class="corner" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" aria-label="${ring?'Ring '+ring:'Home'}, ${via?'redirect':LENGTHS[n-1]+' away'}${danger?', '+danger:''}" style="cursor:pointer">${hit}<circle class="dot" cx="${p.x}" cy="${p.y}" r="10" fill="#fff" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#20372e">${text}</text></g>`;
+  else dots+=`<g class="spot" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" aria-label="${ring?'Ring '+ring:'Home'}" style="cursor:pointer">${hit}<circle class="dot" cx="${p.x}" cy="${p.y}" r="10" fill="${me?'#e3ad3c':'#b9c4bb'}" stroke="${me?'#a34d32':'none'}" stroke-width="2"/><text x="${p.x}" y="${p.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#20372e">${text}</text></g>`;
  }
- return `<div class="map-heading"><div><strong>Choose a corner</strong><span class="map-subtitle">Numbers are rings · 🦌 hunt · 🌿 forage · 💧 water · red ring danger</span></div></div><svg class="map-art" viewBox="0 0 350 310" role="group" aria-label="Board">${lines}${dots}${marks}${via?`<g class="here"><circle cx="${175+(via.pos.x-mid.x)*78}" cy="${155+(via.pos.y-mid.y)*78}" r="15" fill="#e3ad3c" stroke="#a34d32" stroke-width="2"/><text x="${175+(via.pos.x-mid.x)*78}" y="${160+(via.pos.y-mid.y)*78}" text-anchor="middle" font-size="14">🚶</text></g>`:''}</svg>`;
+ return `<div class="map-heading"><div><strong>Choose a corner</strong><span class="map-subtitle">🦌 hunt · 🌿 forage · 💧 water · red ring danger</span></div></div><svg class="map-art" viewBox="0 0 350 310" role="group" aria-label="Board">${lines}${dots}${marks}${via?`<g class="here"><circle cx="${175+(via.pos.x-mid.x)*78}" cy="${155+(via.pos.y-mid.y)*78}" r="15" fill="#e3ad3c" stroke="#a34d32" stroke-width="2"/><text x="${175+(via.pos.x-mid.x)*78}" y="${160+(via.pos.y-mid.y)*78}" text-anchor="middle" font-size="14">🚶</text></g>`:''}</svg>`;
 }
 function showPicker(markup,pick,describe){
  const map=$('journey-map');map.innerHTML=markup;map.hidden=false;
- const corners=map.querySelectorAll('.corner');
+ const corners=map.querySelectorAll('.corner,.spot');
  let confirm;
  corners.forEach(el=>{
   const q=+el.dataset.q,r=+el.dataset.r;
@@ -151,7 +152,10 @@ function showPicker(markup,pick,describe){
    corners.forEach(c=>{c.classList.toggle('selected',c===el);c.setAttribute('aria-pressed',c===el);});
    // Made on first use, after the globe has set up the map.
    if(!confirm){confirm=document.createElement('button');confirm.type='button';confirm.className='map-go';map.append(confirm);}
-   confirm.textContent=describe(q,r);confirm.onclick=()=>pick(q,r);
+   const reach=el.classList.contains('corner'),ring=ringOf(q,r),where=ring?'Ring '+ring:'Home';
+   confirm.disabled=!reach;
+   confirm.textContent=reach?describe(q,r)+(ring?' · '+where:''):where+' · out of reach from here';
+   confirm.onclick=reach?()=>pick(q,r):null;
   };
   el.onclick=select;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
  });

@@ -50,10 +50,10 @@ function globe(svg){
   }else{
    const g=el('g',{}),a=at(n);n.replaceWith(g);g.append(n);
    // A danger badge is drawn as part of its place.
-   const badge=!world&&n.tagName==='g'&&!n.matches('.corner,.here');
-   // The flat map draws its badge 12 above the place.
+   const badge=!world&&n.tagName==='g'&&!n.matches('.corner,.spot,.here');
+   // The flat map draws its badge 9 above the place.
    const worldBadge=world&&n.querySelector('circle[stroke="#c0261d"]');
-   points.push({g,n,anchor:badge?[a[0]-14,a[1]+13]:worldBadge?[a[0],a[1]+12]:a});
+   points.push({g,n,anchor:badge?[a[0]-10,a[1]+9]:worldBadge?[a[0],a[1]+9]:a});
   }
  }
  const me=points.find(o=>o.n.id==='journey-traveller')||(world?points.find(o=>o.n.classList.contains('here')):null);
