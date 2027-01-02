@@ -35,6 +35,7 @@ function surprise(msg){
   if(!f.foes.some(e=>e.hp)){f.over='won';return fightEnd('Your surprise strike lands.');}
   fight('Your surprise strike lands.',true);
  }],['Slip away',flee]]);
+ onRedraw(m=>surprise(m||msg));
 }
 function act(cost,msg){S.t+=cost;if(L.threat&&S.t-cost<11.999){if(L.threat==='bear'||forced()||loot())return fight(msg);}site(msg)}
 const leave=f=>()=>L.threat&&light()&&(L.threat==='bear'||forced()||loot())?fight('You cannot slip past.'):f();
@@ -48,7 +49,8 @@ function site(msg){const q=L.prey[0],wet=nextToWater(...L.key.split(',').map(Num
   fits(.5)&&S.salt>0&&H.raw+H.ready>H.salted&&['Salt your meat and fish',chooseSalt],
   MAKE.some(craftable)&&['Craft',craft],
   S.t>=8.999&&['Sleep',()=>L.threat&&!light()?fight('As you settle down to sleep, you are attacked.'):leave(sleepPrompt)()],
-  !full&&['Move on',leave(moveOn)]])}
+  !full&&['Move on',leave(moveOn)]]);
+ onRedraw((m=msg)=>site(m));}
 const BIOME_ITEM={'Forest':'wood','Marsh':'fibre','Thicket':'shoots','Rocky hills':'flint','Meadow':'fruit'};
 const ITEM_NAME={fibre:'plant fibre',shoots:'straight shoots'};
 const biomeGives=(q,r)=>{const k=BIOME_ITEM[biomeAt(q,r)];return ITEM_NAME[k]||k};

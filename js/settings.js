@@ -6,12 +6,14 @@ const write=()=>{try{localStorage.setItem(STORE,JSON.stringify(saved));$('saveNo
 const save=(k,v)=>{saved[k]=v;write();};
 const SETTINGS=[...FX.SETTINGS,['Loot','Steel Sword chance %',RULES,'swordChance']];
 const grids={},mirrors=[];
+// Chances stop at 100%. Other settings, such as damage and stamina, have no upper limit.
+const limit=label=>/chance|frequency|flee on death/i.test(label)?100:Infinity;
 // Settings saved by earlier versions used other names.
 const oldId=(head,label,key)=>key==='quickDmg'||key==='heavyDmg'?'Thug|'+label:head.endsWith(' damage')&&head!=='Enemy damage'?'Player damage|'+label:'';
-for(const[head,label,obj,key]of SETTINGS){const id=head+'|'+label;const shared=SHARED.includes(head)&&(key==='quick'||key==='heavy');const was=saved[id]??saved[oldId(head,label,key)]??(key==='noRepeat'?saved[head+'|No heavy twice in a row']:undefined)??saved['Enemies|'+head+' '+label.toLowerCase()];if(!shared&&typeof was===typeof obj[key])obj[key]=was;if(!grids[head]){const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div');h.innerHTML=`<b>${head}</b>`;h.style.padding='8px 0';g.className='set';d.append(h,g);$('rules').append(d);grids[head]=g;}
+for(const[head,label,obj,key]of SETTINGS){const id=head+'|'+label;const shared=SHARED.includes(head)&&(key==='quick'||key==='heavy');const was=saved[id]??saved[oldId(head,label,key)]??(key==='noRepeat'?saved[head+'|No heavy twice in a row']:undefined)??saved['Enemies|'+head+' '+label.toLowerCase()];if(!shared&&typeof was===typeof obj[key])obj[key]=typeof was==='number'?Math.min(limit(label),was):was;if(!grids[head]){const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div');h.innerHTML=`<b>${head}</b>`;h.style.padding='8px 0';g.className='set';d.append(h,g);$('rules').append(d);grids[head]=g;}
  const l=document.createElement('label'),i=document.createElement('input'),tick=typeof obj[key]==='boolean';l.textContent=label+' ';i.type=tick?'checkbox':'number';
- if(tick)i.checked=obj[key];else{i.min=key==='hp'?1:0;if(key.endsWith('Chance'))i.max=100;i.value=obj[key];i.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px';}
- i.onchange=()=>{if(tick)obj[key]=i.checked;else i.value=obj[key]=Math.min(i.max===100?100:Infinity,Math.max(+i.min,Math.round(+i.value||0)));save(id,obj[key]);mirrors.forEach(m=>m());};if(shared){i.disabled=true;i.style.opacity=.6;l.append(' (set in Enemy damage)');mirrors.push(()=>i.value=obj[key]);}l.append(i);grids[head].append(l);}
+ if(tick)i.checked=obj[key];else{i.min=key==='hp'?1:0;if(limit(label)===100)i.max=100;i.value=obj[key];i.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px';}
+ i.onchange=()=>{if(tick)obj[key]=i.checked;else i.value=obj[key]=Math.min(limit(label),Math.max(+i.min,Math.round(+i.value||0)));save(id,obj[key]);mirrors.forEach(m=>m());};if(shared){i.disabled=true;i.style.opacity=.6;l.append(' (set in Enemy damage)');mirrors.push(()=>i.value=obj[key]);}l.append(i);grids[head].append(l);}
 
 // Encounters
 const section=(title,into)=>{const d=document.createElement('details'),h=document.createElement('summary'),box=document.createElement('div');h.textContent=title;h.style.padding='8px 0';box.className='set';d.append(h,box);into.append(d);return box;};

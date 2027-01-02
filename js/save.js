@@ -1,12 +1,22 @@
 const SAVE_KEY='dead-reckoning-survival-build7';
+// A save that cannot be read is copied here before the new game saves over it.
+const BACKUP_KEY=SAVE_KEY+'-unreadable';
+// What to tell the player when that happens. Empty when all is well.
+let SAVE_PROBLEM='';
+function keepUnreadableSave(raw){
+ SAVE_PROBLEM='Your saved game could not be read, so a new game has started.';
+ try{localStorage.setItem(BACKUP_KEY,raw);SAVE_PROBLEM+=' A copy of the old save has been kept in this browser.';}
+ catch(e){SAVE_PROBLEM+=' The old save could not be copied.';}
+}
 function saveGame(){
  if(!S)return;
  try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:4,BOARD,S,H,L,stash,U,TRIP,WORLD}));}catch(e){/* Storage may be unavailable in private or restricted browsing. */}
 }
 function loadGame(){
+ let raw=null;
  try{
-  const raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
-  const d=JSON.parse(raw);if(![1,2,3,4].includes(d.version)||!d.S||!d.H||!d.stash||!d.U)return false;
+  raw=localStorage.getItem(SAVE_KEY);if(!raw)return false;
+  const d=JSON.parse(raw);if(![1,2,3,4].includes(d.version)||!d.S||!d.H||!d.stash||!d.U){keepUnreadableSave(raw);return false;}
   d.H.sword||=0;d.stash.sword||=0;if(d.L?.snap)d.L.snap.sword||=0;
   S=d.S;H=d.H;L=d.L||null;stash=d.stash;Object.assign(U,d.U);TRIP=d.TRIP||null;WORLD=d.WORLD||null;BOARD=d.BOARD||{};
   // Pre-board saves: stash and upgrades stay; a journey in progress ends.
@@ -34,5 +44,5 @@ function loadGame(){
   // Detours on a journey saved before they had types are given one.
   TRIP?.detours?.forEach(d=>{if(!d.type)Object.assign(d,newDetour());});
   return true;
- }catch(e){return false;}
+ }catch(e){if(raw)keepUnreadableSave(raw);return false;}
 }

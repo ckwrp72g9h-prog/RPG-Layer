@@ -109,12 +109,14 @@ for(const[key,kind]of Object.entries(TROOPS)){const max=kind==='Bear'||kind==='B
 ready();
 for(const[k,v]of Object.entries(OPTS)){conf[k]=v.find(o=>String(o)===String(saved[k]))??DEFAULTS[k]??v[0];const l=document.createElement('label');l.textContent={health:'Health',weapon:'Weapon',arrows:'Arrows',bow:'Bow',armour:'Armour',shield:'Shield',hunger:'Hunger',pack:'Pack'}[k];const s=document.createElement('select');v.forEach(o=>s.add(new Option(o)));s.value=conf[k];s.onchange=()=>save(k,conf[k]=s.value);l.append(s);$('set').append(l);}
 const grids={},mirrors=[];
+// Chances stop at 100%. Other settings, such as damage and stamina, have no upper limit.
+const limit=label=>/chance|frequency|flee on death/i.test(label)?100:Infinity;
 // Settings saved by earlier versions used other names.
 const oldId=(head,label,key)=>key==='quickDmg'||key==='heavyDmg'?'Thug|'+label:head.endsWith(' damage')&&head!=='Enemy damage'?'Player damage|'+label:'';
-for(const[head,label,obj,key]of SETTINGS){const id=head+'|'+label;const shared=SHARED.includes(head)&&(key==='quick'||key==='heavy');const was=saved[id]??saved[oldId(head,label,key)]??(key==='noRepeat'?saved[head+'|No heavy twice in a row']:undefined)??saved['Enemies|'+head+' '+label.toLowerCase()];if(!shared&&typeof was===typeof obj[key])obj[key]=was;if(!grids[head]){const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div');h.innerHTML=`<b>${head}</b>`;h.style.padding='8px 0';g.className='set';d.append(h,g);$('rules').append(d);grids[head]=g;}
+for(const[head,label,obj,key]of SETTINGS){const id=head+'|'+label;const shared=SHARED.includes(head)&&(key==='quick'||key==='heavy');const was=saved[id]??saved[oldId(head,label,key)]??(key==='noRepeat'?saved[head+'|No heavy twice in a row']:undefined)??saved['Enemies|'+head+' '+label.toLowerCase()];if(!shared&&typeof was===typeof obj[key])obj[key]=typeof was==='number'?Math.min(limit(label),was):was;if(!grids[head]){const d=document.createElement('details'),h=document.createElement('summary'),g=document.createElement('div');h.innerHTML=`<b>${head}</b>`;h.style.padding='8px 0';g.className='set';d.append(h,g);$('rules').append(d);grids[head]=g;}
  const l=document.createElement('label'),i=document.createElement('input'),tick=typeof obj[key]==='boolean';l.textContent=label+' ';i.type=tick?'checkbox':'number';
- if(tick)i.checked=obj[key];else{i.min=key==='hp'?1:0;if(key.endsWith('Chance'))i.max=100;i.value=obj[key];i.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px';}
- i.onchange=()=>{if(tick)obj[key]=i.checked;else i.value=obj[key]=Math.min(i.max===100?100:Infinity,Math.max(+i.min,Math.round(+i.value||0)));save(id,obj[key]);mirrors.forEach(m=>m());};if(shared){i.disabled=true;i.style.opacity=.6;l.append(' (set in Enemy damage)');mirrors.push(()=>i.value=obj[key]);}l.append(i);grids[head].append(l);}
+ if(tick)i.checked=obj[key];else{i.min=key==='hp'?1:0;if(limit(label)===100)i.max=100;i.value=obj[key];i.style.cssText='width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px';}
+ i.onchange=()=>{if(tick)obj[key]=i.checked;else i.value=obj[key]=Math.min(limit(label),Math.max(+i.min,Math.round(+i.value||0)));save(id,obj[key]);mirrors.forEach(m=>m());};if(shared){i.disabled=true;i.style.opacity=.6;l.append(' (set in Enemy damage)');mirrors.push(()=>i.value=obj[key]);}l.append(i);grids[head].append(l);}
 $('reset').onclick=()=>{try{localStorage.removeItem(STORE);}catch{}location.reload();};
  $('exportSettings').onclick=()=>{const data=JSON.stringify({app:'Dead Reckoning',format:1,settings:saved},null,2),blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='dead-reckoning-settings-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('saveNote').textContent='Settings backup exported.';};
  $('importSettings').onclick=()=>$('settingsFile').click();
@@ -135,9 +137,9 @@ function render(){change();$('addScen').disabled=scen.length>=6;
   const name=el('input',{value:x.name,ariaLabel:'Scenario name'});name.oninput=()=>set(v=>x.name=v)(name.value);
   const grid=el('div',{className:'set'},...Object.entries(TROOPS).map(([k,kind])=>el('label',{},kind+'s',num(x.c[k],0,['bear','boar','deer','duck','hare'].includes(k)?3:6,set(v=>x.c[k]=v)))),...Object.entries(OPTS).map(([k,v])=>el('label',{},NAMES[k],choose(v.map(o=>[o,o]),x.c[k],set(o=>x.c[k]=o)))));
   const setup=el('details',{open:!!x.open},el('summary',{},'Setup'),grid);setup.ontoggle=()=>x.open=setup.open;
-  const rules=x.rules.map((rule,j)=>{const[,,obj,key]=RULE_LIST[rule[0]];
+  const rules=x.rules.map((rule,j)=>{const[,label,obj,key]=RULE_LIST[rule[0]];
    const which=choose(RULE_LIST.map(([h,l],k)=>[k,h+': '+l]),rule[0],k=>{const[,,o,key]=RULE_LIST[k];x.rules[j]=[+k,o[key]];render();});
-   let input;if(typeof obj[key]==='boolean'){input=el('input',{type:'checkbox',checked:rule[1]});input.onchange=()=>set(v=>rule[1]=v)(input.checked);}else input=num(rule[1],key==='hp'?1:0,key.endsWith('Chance')?100:999,set(v=>rule[1]=v));
+   let input;if(typeof obj[key]==='boolean'){input=el('input',{type:'checkbox',checked:rule[1]});input.onchange=()=>set(v=>rule[1]=v)(input.checked);}else input=num(rule[1],key==='hp'?1:0,Math.min(limit(label),999),set(v=>rule[1]=v));
    return el('div',{className:'card'},which,input,el('button',{textContent:'Remove change',onclick:()=>{x.rules.splice(j,1);render();}}));});
   const first=RULE_LIST.findIndex(a=>a[3]==='shieldChance');
   return el('div',{className:'card'},name,setup,...rules,el('div',{className:'row'},

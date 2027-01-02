@@ -2,24 +2,26 @@ function fmtHours(hours){
  const total=Math.max(0,Math.round(hours*60)),h=Math.floor(total/60),m=total%60;
  return m?`${h}h ${m}m`:`${h}h`;
 }
-function skyArc(t){
- const night=!light(),at=(h,r)=>{const a=Math.PI*(1-h/12);return[(60+r*Math.cos(a)).toFixed(1),(56-r*Math.sin(a)).toFixed(1)]};
- const ticks=Array.from({length:13},(_,h)=>`<line x1="${at(h,43)[0]}" y1="${at(h,43)[1]}" x2="${at(h,h%3?47:49)[0]}" y2="${at(h,h%3?47:49)[1]}"/>`).join('');
- const [x,y]=at(night?6:t,45),label=night?'Night':`${fmtHours(12-t)} of daylight left`;
- return `<svg class="sky" viewBox="0 0 120 66" role="img" aria-label="${label}"><title>${label}</title><path d="M15 56A45 45 0 0 1 105 56" fill="none" stroke="currentColor" stroke-width="1.5"${night?' stroke-dasharray="3 4"':''}/><g stroke="currentColor">${ticks}</g><text x="${x}" y="${y}" font-size="17" text-anchor="middle" dominant-baseline="central">${night?'🌙':'☀️'}</text></svg>`;
+// The sun's path across the top bar: sunrise on the left, sunset on the right. At night the moon sits at the top.
+function skyPath(t){
+ const night=!light(),f=night?.5:Math.max(0,Math.min(1,t/12)),x=14+332*f,y=40-104*f*(1-f);
+ return `<svg class="sky" viewBox="0 0 360 46"><path d="M14 40Q180 -12 346 40" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="2"${night?' stroke-dasharray="3 5"':''}/><path d="M0 40H360" stroke="currentColor" stroke-opacity=".3"/><text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="22" text-anchor="middle" dominant-baseline="central">${night?'🌙':'☀️'}</text></svg>`;
 }
+// The bar turns warm for the last 3 hours of light, which is also when sleeping becomes possible.
+const skyTime=t=>!light()?'night':t>=8.999?'dusk':'day';
 function renderHud(){
  const elapsed=S.t;
  $('clock').textContent=`Day ${!L&&!TRIP&&S.day===1&&S.t===0&&S.home<.001?0:S.day}`;
  $('clock').title='A day has 12 hours of daylight.';
- $('daylight').innerHTML=skyArc(elapsed);
+ $('daylight').innerHTML=skyPath(elapsed);$('status').dataset.sky=skyTime(elapsed);
+ $('light-left').textContent=light()?`${fmtHours(12-elapsed)} of light`:'Night';
  $('health').textContent=`${S.hp} / 10`;
  const bar=(id,v,max)=>$(id).replaceChildren(...Array.from({length:max},(_,i)=>Object.assign(document.createElement('i'),{className:i<v?'on':''})));
  bar('health-bar',S.hp,10);
  $('pack-count').textContent=`${slots()}/${12+S.frame*2}`;
  const f=L&&L.f;$('bar').hidden=!!f;$('stamina-row').hidden=!f;$('status').classList.toggle('fighting',!!f);
  if(f){bar('stamina-bar',f.st,f.max);$('stamina').textContent=`${f.st} / ${f.max}`;}
- $('condition').textContent=S.hungry?'Hungry':S.fed?'Well fed':'Ready';
+ const state=S.hungry?'Hungry':S.fed?'Well fed':'';$('condition').textContent=state;$('condition').hidden=!state;$('condition').classList.toggle('bad',!!S.hungry);
  $('distance').textContent=`Ring ${Math.round(S.home*2)}`;
  syncMap();
 }
@@ -28,7 +30,11 @@ function renderChoices(opts){
 }
 function syncAbandonButton(){if(!$('abandon-btn'))return;const active=!!(S&&(S.home>.001||L||TRIP));const moving=!!(TRIP&&['travel','moving-to-detour','moving-to-destination'].includes(TRIP.phase));$('abandon-btn').hidden=!active;$('abandon-btn').disabled=moving;$('abandon-btn').title=moving?'Available when movement stops.':'';}
 function noteScreen(msg,resume){ACTIVE_SCREEN={msg,opts:[],resume:resume||null};syncAbandonButton();}
+// Screens whose choices depend on what you carry say how to draw themselves again.
+// fn is given a message after a drop, and nothing when simply returning to the screen.
+function onRedraw(fn){ACTIVE_SCREEN.redraw=fn;}
 function restoreScreen(screen){
+ if(screen?.redraw)return screen.redraw();
  if(screen?.resume)return screen.resume();
  if(screen)return show(screen.msg,screen.opts||[]);
  if(TRIP)return showWarning();

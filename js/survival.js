@@ -10,9 +10,9 @@ function defeat(msg){
 function store(){const n=Math.min(H.salted,H.ready);if(!n)return;H.ready-=n;H.salted-=n;S.meals+=n;if(L){L.snap.ready=Math.max(0,L.snap.ready-n);L.snap.salted=Math.max(0,L.snap.salted-n)}}
 const prepTime=n=>Math.ceil(n/2)/2;
 function saltable(){return Math.min(S.salt,Math.ceil(H.raw+H.ready-H.salted))}
-function chooseSalt(){show('Salt how many meals? Each uses 1 salt.',[...Array.from({length:saltable()},(_,i)=>fits(prepTime(i+1))&&[`${i+1}`,()=>salt(i+1)]),['Back',()=>site('You put the salt away.')]])}
+function chooseSalt(){show('Salt how many meals? Each uses 1 salt.',[...Array.from({length:saltable()},(_,i)=>fits(prepTime(i+1))&&[`${i+1}`,()=>salt(i+1)]),['Back',()=>site('You put the salt away.')]]);onRedraw(m=>m?site(m):chooseSalt())}
 function salt(count){const n=Math.min(count,saltable()),amount=Math.min(n,H.raw+H.ready-H.salted);S.salt-=n;H.salted+=amount;L.snap.salted=Math.min(L.snap.salted+amount,L.snap.raw+L.snap.ready);store();act(prepTime(n),'Salted.')}
-function chooseCook(){show('Cook how many pieces?',[...Array.from({length:Math.ceil(H.raw)},(_,i)=>fits(prepTime(i+1))&&[`${i+1}`,()=>cook(i+1)]),['Back',()=>site('You put the food away.')]])}
+function chooseCook(){show('Cook how many pieces?',[...Array.from({length:Math.ceil(H.raw)},(_,i)=>fits(prepTime(i+1))&&[`${i+1}`,()=>cook(i+1)]),['Back',()=>site('You put the food away.')]]);onRedraw(m=>m?site(m):chooseCook())}
 function cook(count){const n=Math.min(count,H.raw),c=Math.min(n,L.snap.raw);L.snap.raw-=c;L.snap.ready+=c;H.ready+=n;H.raw-=n;store();act(prepTime(n),'Cooked.')}
 function halveHaul(){
  let food=0;
@@ -30,6 +30,7 @@ function sleepPrompt(plate={ready:0,meals:0,fruit:0}){
   [eaten?'Sleep on this':'Sleep without eating',()=>sleep(plate)],
   ['Back',()=>eaten?sleepPrompt():site('You remain at this location.')]
  ]);
+ onRedraw(m=>m?site(m):sleepPrompt());
 }
 function sleep(plate){const bed=L.fire&&(S.peltBed||S.roll>0);if(bed&&!S.peltBed)S.roll--;
  H.ready-=plate.ready;H.fruit-=plate.fruit;S.meals-=plate.meals;S.freeMeal=Math.max(0,(S.freeMeal||0)-plate.meals);S.fed=false;

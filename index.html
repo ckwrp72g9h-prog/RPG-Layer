@@ -14,13 +14,10 @@
 <div id="phone">
 <main>
 <header id="status" class="hud" aria-label="Game status">
-  <div class="hud-top">
-    <div class="hud-day"><strong id="clock">Day 1</strong><span id="daylight"></span></div>
-    <strong id="distance">Ring 0</strong>
-  </div>
-  <div class="vital health"><span>Health</span><div class="blocks" id="health-bar" aria-hidden="true"></div><strong id="health">10 / 10</strong></div>
+  <div id="daylight" aria-hidden="true"></div>
+  <div class="hud-top"><strong id="clock">Day 1</strong><span id="light-left"></span><strong id="distance">Ring 0</strong></div>
+  <div class="vital health"><span aria-hidden="true">❤️</span><span class="sr-only">Health</span><div class="blocks" id="health-bar" aria-hidden="true"></div><strong id="health">10 / 10</strong><span id="condition" hidden></span></div>
   <div class="vital stamina" id="stamina-row" hidden><span>Stamina</span><div class="blocks" id="stamina-bar" aria-hidden="true"></div><strong id="stamina"></strong></div>
-  <span id="condition">Ready</span>
 </header>
 <div id="middle">
 <section id="journey-map" class="journey-map" aria-label="Simulated journey map" hidden></section>

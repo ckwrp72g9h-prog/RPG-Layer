@@ -105,7 +105,9 @@ function confirmDrop(){
  DROP_SESSION=null;
  const message=removed.length?`You discard ${removed.join(', ')}.`:'You discard nothing.';
  const screen=ACTIVE_SCREEN;
- if(screen)show(message,screen.opts||[]);
+ // Choices that use items are worked out again, so nothing dropped can still be used.
+ if(screen?.redraw)screen.redraw(message);
+ else if(screen)show(message,screen.opts||[]);
  else{$('msg').textContent=message;renderPack();saveGame();}
 }
 const FOUND=[['meals','Stored meal'],['wood','Wood'],['fibre','Plant fibre'],['shoots','Straight shoot'],['flint','Flint'],['cord','Cord'],['hide','Hide'],['pelt','Bear pelt'],['fruit','Fruit'],['gold','Gold'],['sword','Steel Sword'],['spear','Spear'],['blunt','Blunt spear'],['feathers','Feathers'],['bait','Live bait'],['rod','Fishing rod'],['farrows','Arrow'],['bow','Bow'],['lines','Fishing line']];
@@ -139,11 +141,13 @@ function packMenu(m,saved,note){
  $('opts').prepend(list);
 }
 const BULK=['raw','ready','fruit','wood','fibre','shoots','flint','cord','gold','sword','spear','blunt','rod','hide','pelt'];
-function fit(before,then,found){
+function fit(before,then,found,note){
  if(over()<=12)return then();
- show(`${found?found+'\n':''}Your pack is full. Drop something, or leave the new loot.`,[
+ show(`${note?note+'\n':''}${found?found+'\n':''}Your pack is full. Drop something, or leave the new loot.`,[
   ['Leave the new loot',()=>{for(const k of BULK)H[k]=Math.min(H[k],before[k]);H.salted=Math.min(H.salted,H.raw+H.ready);then()}],
-  ...dropItems().map(([,n,o,k])=>[`${n}: drop 1`,()=>{o[k]-=Math.min(o[k],k==='raw'||k==='ready'?.5:1);H.salted=Math.min(H.salted,H.raw+H.ready);fit(before,then,found)}])])}
+  ...dropItems().map(([,n,o,k])=>[`${n}: drop 1`,()=>{o[k]-=Math.min(o[k],k==='raw'||k==='ready'?.5:1);H.salted=Math.min(H.salted,H.raw+H.ready);fit(before,then,found)}])]);
+ onRedraw(m=>fit(before,then,found,m));
+}
 function bank(){stash.meals=(stash.meals||0)+H.raw+H.ready;H.raw=H.ready=H.salted=0;for(const k of STACKS){stash[k]=(stash[k]||0)+H[k];H[k]=0}}
 function drop(){
  if(!(S&&(S.home>.001||L||TRIP)))return;
