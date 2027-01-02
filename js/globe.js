@@ -36,10 +36,25 @@ function globe(svg){
   const c=n.matches('circle,text')?n:n.querySelector('circle,text');if(!c)return[cx,cy];
   return c.tagName==='circle'?[num(c,'cx'),num(c,'cy')]:[num(c,'x'),num(c,'y')-(world?0:3)];};
  svg.querySelectorAll(':scope>rect').forEach(n=>n.remove());
- const paths=[],points=[],found=[];
+ const paths=[],points=[],found=[],areas=[],rivers=[];
  for(const n of[...svg.children]){
   if(n.matches('defs,title,desc,style'))continue;
-  if(n.matches('path,line')){
+  if(n.matches('path.biome')){
+   // Shaded areas: keep each hexagon separate, with extra points so edges can curve.
+   const shapes=n.getAttribute('d').split('M').filter(Boolean).map(s=>{
+    const v=s.match(/-?\d*\.?\d+/g).map(Number),pts=[];
+    for(let i=2;i<v.length;i+=2)for(let k=0;k<3;k++)pts.push([v[i-2]+(v[i]-v[i-2])*k/3,v[i-1]+(v[i+1]-v[i-1])*k/3]);
+    const mid=a=>pts.reduce((t,p)=>t+p[a],0)/pts.length;
+    return{pts,x:mid(0),y:mid(1),size:Math.hypot(pts[0][0]-mid(0),pts[0][1]-mid(1))};
+   });
+   areas.push({p:n,shapes});
+  }else if(n.matches('path.river')){
+   // Each river piece and ford is its own short line.
+   const parts=n.getAttribute('d').split('M').filter(Boolean).map(s=>{
+    const[a,b,c,d]=s.match(/-?\d*\.?\d+/g).map(Number);return Array.from({length:5},(_,k)=>[a+(c-a)*k/4,b+(d-b)*k/4]);
+   });
+   rivers.push({p:n,parts});
+  }else if(n.matches('path,line')){
    let p=n;if(n.tagName==='line'){p=el('path',{d:`M${num(n,'x1')} ${num(n,'y1')}L${num(n,'x2')} ${num(n,'y2')}`});for(const a of n.attributes)if(!/^(x1|y1|x2|y2)$/.test(a.name))p.setAttribute(a.name,a.value);n.replaceWith(p);}
    const v=(p.getAttribute('d').match(/-?\d*\.?\d+/g)||[]).map(Number),flat=[[v[0],v[1]]];
    for(let i=2;i<v.length;i+=2){
@@ -69,6 +84,11 @@ function globe(svg){
  svg.prepend(el('circle',{cx,cy,r:SEA,fill:'var(--land)',stroke:'#8ba18b','stroke-width':2}));
  let dragged=world&&worldView?.key===key,pan=dragged?worldView.pan:[cx-O[0],cy-O[1]];
  const trace=pts=>{let d='',pen=false;for(const[x,y]of pts){const v=lens((x+pan[0]-cx)*zoom,(y+pan[1]-cy)*zoom);if(v.seen){d+=`${pen?'L':'M'}${v.x.toFixed(1)} ${v.y.toFixed(1)}`;pen=true;}else pen=false;}return d;};
+ // Points past the horizon are pulled back to it, so edge shapes stay closed.
+ const area=({pts,x,y,size})=>{
+  if(Math.hypot(x+pan[0]-cx,y+pan[1]-cy)*zoom>HORIZON+size*zoom)return'';
+  return'M'+pts.map(([a,b])=>{let dx=(a+pan[0]-cx)*zoom,dy=(b+pan[1]-cy)*zoom;const k=Math.min(1,HORIZON*.999/(Math.hypot(dx,dy)||1)),v=lens(dx*k,dy*k);return`${v.x.toFixed(1)} ${v.y.toFixed(1)}`;}).join('L')+'Z';
+ };
  function draw(){
   if(me&&!dragged){const[x,y]=at(me.n);pan=[cx-x,cy-y];}
   // square grid that repeats for ever in every direction
@@ -79,6 +99,8 @@ function globe(svg){
    lines+=trace(run.map(u=>[x,y0+u]))+trace(run.map(u=>[x0+u,y]));
   }
   grid.setAttribute('d',lines||'M0 0');
+  for(const{p,shapes}of areas)p.setAttribute('d',shapes.map(area).join('')||'M0 0');
+  for(const{p,parts}of rivers)p.setAttribute('d',parts.map(trace).join('')||'M0 0');
   for(const{p,pts}of paths)p.setAttribute('d',trace(pts)||'M0 0');
   for(const o of points){
    const{g,n}=o,a=o===me?at(n):o.anchor,v=lens((a[0]+pan[0]-cx)*zoom,(a[1]+pan[1]-cy)*zoom);

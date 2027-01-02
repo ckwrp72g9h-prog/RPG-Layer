@@ -15,6 +15,7 @@ The scripts are plain (not modules) and share one global scope, so their order i
 | `js/ui.js` | HUD, messages and buttons |
 | `js/inventory.js` | Pack and stash |
 | `js/crafting.js` | Recipes and shop |
+| `js/terrain.js` | Seed and biomes |
 | `js/world.js` | Board and maps |
 | `js/travel.js` | Journeys and detours |
 | `js/combat.js` | Links the game to the fight files; hunting and loot |
@@ -26,4 +27,5 @@ The scripts are plain (not modules) and share one global scope, so their order i
 | `fight/engine.js` | Fight rules, shared with the fight tester |
 | `fight/view.js` | Battle screen, shared with the fight tester |
 | `fight/fight.css` | Battle screen styling |
+| `map-test.html` | Flat, pannable view of the generated terrain |
 | `fight-test.html` | Standalone fight tester and simulator |

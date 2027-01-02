@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dead Reckoning: map tester</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="css/style.css">
+<style>
+html,body{height:100%}
+body{display:flex;flex-direction:column;align-items:stretch;padding:0;background:var(--land)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;background:var(--panel)}
+header button{width:auto;min-height:40px}
+header input{width:9em;min-height:40px;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+#map{flex:1;min-height:0;width:100%;touch-action:none;cursor:grab;user-select:none}
+#dev{background:var(--panel);padding:0 8px;max-height:40%;overflow:auto}
+#dev summary{cursor:pointer;min-height:40px;line-height:40px;font-weight:700}
+#dev h3{margin:8px 0 2px;font-size:13px;color:var(--soft)}
+#dev label{display:grid;grid-template-columns:9em 1fr 3em;align-items:center;gap:8px;font-size:13px}
+#dev input{width:100%;min-height:32px}
+#dev button{width:auto;min-height:40px;margin:8px 8px 8px 0}
+#dev textarea{width:100%;height:9em;font:12px monospace;color:var(--ink);background:var(--paper)}
+#stats{background:var(--panel);padding:6px 8px;font-size:13px}
+#stats button{width:auto;min-height:32px;padding:4px 10px;margin-top:4px;font-size:13px}
+footer{background:var(--panel);padding:0 8px 8px}
+</style>
+</head>
+<body>
+<header>
+  <label>Seed <input id="seed" type="number" min="0" max="4294967295"></label>
+  <button id="random" type="button">Random</button>
+  <button id="in" type="button" aria-label="Zoom in">+</button>
+  <button id="out" type="button" aria-label="Zoom out">−</button>
+  <button id="centre" type="button">Home</button>
+</header>
+<svg id="map" role="img" aria-label="Generated terrain"></svg>
+<section id="stats" aria-live="polite">
+  <div id="now"></div><div id="many"></div>
+  <button id="check" type="button">Check 100 seeds</button>
+</section>
+<details id="dev" open>
+  <summary>Dev: world generation</summary>
+  <div id="controls"></div>
+  <button id="reset" type="button">Reset to game values</button><button id="copy" type="button">Copy settings</button>
+  <textarea id="out-text" readonly hidden aria-label="Settings to paste into terrain.js"></textarea>
+</details>
+<footer><div id="key" class="world-map-key"></div></footer>
+<script src="js/core.js"></script>
+<script>let BOARD={};</script>
+<script src="js/terrain.js"></script>
+<script>
+const KM=78,MIN=2,MAX=24;               // SVG units per km (as in the game); km across the shorter side
+const map=$('map'),view={x:0,y:0,span:8};
+let drawn=null,waiting=0;
+const size=()=>{const r=map.getBoundingClientRect(),unit=view.span*KM/Math.min(r.width,r.height);return{r,unit,w:r.width*unit,h:r.height*unit};};
+function render(){
+ waiting=0;
+ const{w,h}=size();
+ map.setAttribute('viewBox',`${view.x*KM-w/2} ${view.y*KM-h/2} ${w} ${h}`);
+ // Terrain is drawn with a margin, and only redrawn once the view leaves it.
+ const need=Math.hypot(w,h)/2/KM;
+ if(drawn&&Math.hypot(view.x-drawn.x,view.y-drawn.y)+need<=drawn.radius&&drawn.radius<need*2)return;
+ drawn={x:view.x,y:view.y,radius:need*1.4};
+ map.innerHTML=biomeLayer(view.x,view.y,drawn.radius,(x,y)=>({x:x*KM,y:y*KM}))
+  +'<circle r="9" fill="#e3ad3c" stroke="#a34d32" stroke-width="3"/><text y="4" font-size="11" text-anchor="middle">🏠</text>';
+}
+const queue=()=>{waiting||=requestAnimationFrame(render);};
+function setSeed(n){BOARD={seed:n>>>0};$('seed').value=BOARD.seed;drawn=null;queue();stats();}
+// Zoom, keeping the point under (px,py) still.
+function zoom(factor,px,py){
+ const{r,unit}=size(),dx=px===undefined?0:(px-r.left-r.width/2)*unit/KM,dy=py===undefined?0:(py-r.top-r.height/2)*unit/KM;
+ const span=Math.min(MAX,Math.max(MIN,view.span*factor)),k=span/view.span;
+ view.x+=dx*(1-k);view.y+=dy*(1-k);view.span=span;queue();
+}
+const pointers=new Map();
+const middle=()=>{const p=[...pointers.values()],x=p.reduce((t,a)=>t+a[0],0)/p.length,y=p.reduce((t,a)=>t+a[1],0)/p.length;return{x,y,gap:p.length>1?Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]):0};};
+map.onpointerdown=e=>{map.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);};
+map.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return;
+ const before=middle();pointers.set(e.pointerId,[e.clientX,e.clientY]);const after=middle(),{unit}=size();
+ view.x-=(after.x-before.x)*unit/KM;view.y-=(after.y-before.y)*unit/KM;
+ if(before.gap&&after.gap)zoom(before.gap/after.gap,after.x,after.y);
+ queue();
+};
+map.onpointerup=map.onpointercancel=e=>{pointers.delete(e.pointerId);};
+map.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*(e.deltaMode?16:1)*(e.ctrlKey?.01:.002)),e.clientX,e.clientY);},{passive:false});
+$('in').onclick=()=>zoom(1/1.5);
+$('out').onclick=()=>zoom(1.5);
+$('centre').onclick=()=>{view.x=view.y=0;queue();};
+$('random').onclick=()=>setSeed(Math.random()*4294967296);
+$('seed').onchange=()=>setSeed(+$('seed').value||0);
+$('key').innerHTML=biomeKey();
+// [heading] or [key, label, min, max, step]
+const CONTROLS=[['Biomes'],['patch','Patch size',2,10,1],['startRadius','Start distance',.5,3,.25],
+ ['Lakes'],['lakeChance','Chance',0,1,.05],['lakeMin','Smallest radius',.1,1.2,.05],['lakeMax','Largest radius',.1,1.2,.05],['lakeBlock','Spacing',4,14,1],
+ ['Rivers'],['riverGap','River spacing',1.5,8,.25],['riverWobble','Wiggle',0,2,.1],['fordGap','Ford spacing',.5,5,.25]];
+const GAME={...TERRAIN};
+for(const[key,label,min,max,step]of CONTROLS){
+ if(!label){$('controls').append(Object.assign(document.createElement('h3'),{textContent:key}));continue;}
+ const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output');
+ Object.assign(input,{type:'range',min,max,step,id:'set-'+key});input.value=TERRAIN[key];out.textContent=TERRAIN[key];
+ input.oninput=()=>{TERRAIN[key]=+input.value;out.textContent=input.value;$('out-text').hidden=true;drawn=null;queue();stats();};
+ row.append(label,input,out);$('controls').append(row);
+}
+$('reset').onclick=()=>{Object.assign(TERRAIN,GAME);for(const k in GAME){const i=$('set-'+k);i.value=GAME[k];i.nextSibling.textContent=GAME[k];}$('out-text').hidden=true;drawn=null;queue();stats();};
+$('copy').onclick=()=>{
+ const box=$('out-text');box.value='const TERRAIN={\n'+Object.entries(TERRAIN).map(([k,v])=>` ${k}:${v}`).join(',\n')+'\n};';
+ box.hidden=false;box.select();navigator.clipboard?.writeText(box.value).catch(()=>{});
+};
+// ---- Results: corners within RINGS of Home (1 ring = 500 m) ----
+const RINGS=12,EDGE=RINGS+4;
+function measure(){
+ // Flood out from Home one corner at a time, crossing rivers only at fords.
+ const pair=(a,b)=>[a+'',b+''].sort().join('|');
+ const fords=new Set(fordsNear(0,0,EDGE/2+1).map(([a,b])=>pair(a,b)));
+ const seen=new Set(['0,0']),todo=[[0,0]];
+ while(todo.length){const[q,r]=todo.pop();for(const[a,b]of DIRS){
+  const Q=q+a,Rr=r+b,k=Q+','+Rr;
+  if(seen.has(k)||ringOf(Q,Rr)>EDGE||isLake(Q,Rr)||riverBetween(q,r,Q,Rr)&&!fords.has(pair([q,r],[Q,Rr])))continue;
+  seen.add(k);todo.push([Q,Rr]);}}
+ const m={all:0,lake:0,wet:0,cut:0};
+ for(let q=-RINGS;q<=RINGS;q++)for(let r=-RINGS;r<=RINGS;r++){
+  if(ringOf(q,r)>RINGS)continue;m.all++;
+  if(isLake(q,r)){m.lake++;continue;}
+  if(nextToWater(q,r))m.wet++;
+  if(!seen.has(q+','+r))m.cut++;
+ }
+ return m;
+}
+const pc=(n,all)=>(n/all*100).toFixed(1)+'%';
+let pending=0;
+function stats(){
+ $('many').textContent='';clearTimeout(pending);
+ pending=setTimeout(()=>{const m=measure();$('now').textContent=`This seed, within ${RINGS/2} km: lakes ${pc(m.lake,m.all)} · beside water ${pc(m.wet,m.all)} · cut off ${m.cut} corner${m.cut===1?'':'s'}`;},150);
+}
+$('check').onclick=()=>{
+ $('many').textContent='Checking…';
+ setTimeout(()=>{
+  const keep=BOARD,t={all:0,lake:0,wet:0,cut:0};let bad=0;
+  for(let i=1;i<=100;i++){BOARD={seed:i*7919};const m=measure();for(const k in t)t[k]+=m[k];if(m.cut)bad++;}
+  BOARD=keep;
+  $('many').textContent=`100 seeds: lakes ${pc(t.lake,t.all)} · beside water ${pc(t.wet,t.all)} · ${bad} map${bad===1?'':'s'} with cut-off corners (${t.cut} in total)`;
+ },30);
+};
+// The dev window changes the map's size.
+new ResizeObserver(()=>{drawn=null;queue();}).observe(map);
+setSeed(4242);
+</script>
+</body>
+</html>

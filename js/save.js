@@ -1,4 +1,4 @@
-const SAVE_KEY='dead-reckoning-survival-build5';
+const SAVE_KEY='dead-reckoning-survival-build7';
 function saveGame(){
  if(!S)return;
  try{localStorage.setItem(SAVE_KEY,JSON.stringify({version:4,BOARD,S,H,L,stash,U,TRIP,WORLD}));}catch(e){/* Storage may be unavailable in private or restricted browsing. */}

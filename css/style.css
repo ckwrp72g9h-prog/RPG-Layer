@@ -1,6 +1,6 @@
-:root{box-sizing:border-box;color-scheme:light;--paper:#e9eee7;--panel:#f8faf6;--ink:#1c302e;--soft:#60736a;--line:#cbd5c9;--sun:#bd8619;--desk:#9aa89f;--accent:#315b4d;--accent-soft:#e0e9df;--water:#c5d9d8;--land:#dfe8d8}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#14211f;--panel:#1d2d29;--ink:#e8eee6;--soft:#a8b8ae;--line:#3a5047;--sun:#e3ad3c;--desk:#070d0c;--accent:#b5d4bd;--accent-soft:#263d34;--water:#263f40;--land:#26372d}}
-:root[data-theme="dark"]{color-scheme:dark;--paper:#14211f;--panel:#1d2d29;--ink:#e8eee6;--soft:#a8b8ae;--line:#3a5047;--sun:#e3ad3c;--desk:#070d0c;--accent:#b5d4bd;--accent-soft:#263d34;--water:#263f40;--land:#26372d}
+:root{box-sizing:border-box;color-scheme:light;--paper:#e9eee7;--panel:#f8faf6;--ink:#1c302e;--soft:#60736a;--line:#cbd5c9;--sun:#bd8619;--desk:#9aa89f;--accent:#315b4d;--accent-soft:#e0e9df;--water:#c5d9d8;--land:#dfe8d8;--biome-0:#6f9e68;--biome-1:#8aaabd;--biome-2:#aab055;--biome-3:#ab9584;--biome-4:#e4cf62;--lake:#3f86c2;--ford:#7a5230}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#14211f;--panel:#1d2d29;--ink:#e8eee6;--soft:#a8b8ae;--line:#3a5047;--sun:#e3ad3c;--desk:#070d0c;--accent:#b5d4bd;--accent-soft:#263d34;--water:#263f40;--land:#26372d;--biome-0:#3f6b45;--biome-1:#45687c;--biome-2:#6d7034;--biome-3:#6e5d52;--biome-4:#87782f;--lake:#2f72a8;--ford:#d2a679}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#14211f;--panel:#1d2d29;--ink:#e8eee6;--soft:#a8b8ae;--line:#3a5047;--sun:#e3ad3c;--desk:#070d0c;--accent:#b5d4bd;--accent-soft:#263d34;--water:#263f40;--land:#26372d;--biome-0:#3f6b45;--biome-1:#45687c;--biome-2:#6d7034;--biome-3:#6e5d52;--biome-4:#87782f;--lake:#2f72a8;--ford:#d2a679}
 *,*::before,*::after{box-sizing:inherit}
 html,body{min-height:100%;margin:0}
 body{background:var(--paper);color:var(--ink);font:17px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -78,6 +78,10 @@ button:disabled{opacity:.55;cursor:wait}
 .map-heading strong{font-size:14px;line-height:1.25}
 .map-heading .map-subtitle{display:block;color:var(--soft);font-size:10px;line-height:1.2;text-align:left;margin-top:2px}
 .map-heading .map-count{display:block;color:var(--soft);font-size:10px;line-height:1.2;text-align:right;white-space:nowrap;border:1px solid var(--line);border-radius:99px;padding:5px 8px;background:var(--accent-soft)}
+.biome{opacity:.6;pointer-events:none}
+.biome.lake{opacity:1}
+.river{fill:none;stroke:var(--lake);stroke-width:5;stroke-linecap:round;pointer-events:none}
+.river.ford{stroke:var(--ford);stroke-width:6}
 .map-art{display:block;width:100%;height:auto;border-radius:10px;background:var(--land)}
 .map-caption{display:flex;justify-content:space-between;gap:10px;margin:6px 2px 0;font-size:11px;color:var(--soft)}
 .route-line{fill:none;stroke:#9c7940;stroke-width:4;stroke-linecap:round;stroke-dasharray:7 8;animation:route-dash 1s linear infinite}

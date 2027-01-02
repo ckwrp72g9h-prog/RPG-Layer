@@ -48,6 +48,9 @@ function worldMapMarkup(t=null){
  const scale=78;
  const bounds={minX,minY,scale,ox:(350-spanX*scale)/2,oy:(205-spanY*scale)/2};
  const travellerPoint=t?.travellerPoint||t?.fromPoint||null;
+ // Shade far enough past the furthest place to fill the view when rolled there.
+ const me=travellerPoint||here(),reach=Math.max(0,...pts.map(p=>Math.hypot(p.x-me.x,p.y-me.y)))+2.8;
+ const biomes=biomeLayer(me.x,me.y,reach,(x,y)=>mapPoint(x,y,bounds));
  const edges=WORLD.edges.map((edge,i)=>`<path d="${pathFromPoints(edgePoints[i],bounds)}" class="route-line"/>`).join('');
  const nodes=WORLD.nodes.map(n=>{
   const p=mapPoint(n.x,n.y,bounds),current=!t&&n.id===WORLD.currentId;
@@ -75,10 +78,10 @@ function worldMapMarkup(t=null){
  <defs><pattern id="mapGrid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="#8ba18b" stroke-width=".6" opacity=".3"/></pattern></defs>
  <rect width="350" height="205" rx="10" fill="var(--land)"/><rect width="350" height="205" fill="url(#mapGrid)"/>
 
- ${edges}${preview}${detourMarks}${heardMarks}${nodes}${target}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-9,v)}).join('')}${traveller}
+ ${biomes}${edges}${preview}${detourMarks}${heardMarks}${nodes}${target}${dangers.map(([w,v])=>{const p=mapPoint(w.x,w.y,bounds);return dangerBadge(p.x,p.y-9,v)}).join('')}${traveller}
  <text x="11" y="195" fill="#395347" font-size="9">N ↑</text>
  </svg>
- <div class="world-map-key"><span><i class="map-dot home"></i>You</span><span><i class="map-dot detour"></i>Detour</span><span><i class="map-dot skipped"></i>Skipped</span></div>`;
+ <div class="world-map-key"><span><i class="map-dot home"></i>You</span><span><i class="map-dot detour"></i>Detour</span><span><i class="map-dot skipped"></i>Skipped</span>${biomeKey()}</div>`;
 }
 // The map stays tucked under the From Home tile, and opens by itself while travelling.
 let mapOpen=false;
@@ -98,20 +101,20 @@ function renderWorldMap(t=null){
  syncMap();
 }
 // Board: triangular grid, 500 m sides, axial corners (q,r). Home is 0,0.
-const DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]],LENGTHS=['500 m','1 km','1.5 km','2 km'],BLOCKED_CHANCE=.1;
-const ringOf=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
-const cornerXY=(q,r)=>({x:.5*(q+r/2),y:.5*r*Math.sqrt(3)/2});
-function blocked(q,r){if(ringOf(q,r)<=1)return false;return BOARD[q+','+r]??=R()<BLOCKED_CHANCE?1:0;}
+const LENGTHS=['500 m','1 km','1.5 km','2 km'];
+const blocked=(q,r)=>isLake(q,r);
 const newWorld=()=>({nodes:[{id:0,q:0,r:0,x:0,y:0,label:'Home',type:'Home'}],edges:[],currentId:0});
 const here=()=>WORLD.nodes.find(n=>n.id===WORLD.currentId);
 // Location types and what you know of them. Kept across journeys in BOARD.
 const TYPES=['Hunting ground','Forage site','Water Way'],TYPE_ICON={'Hunting ground':'🦌','Forage site':'🌿','Water Way':'💧'},COMPASS=['east','north-east','north-west','west','south-west','south-east'];
 function startingPlaces(){
  if(BOARD.started)return;BOARD.started=1;
- const pool=[...TYPES,...TYPES];
- for(const[q,r]of DIRS){BOARD['t'+q+','+r]=pool.splice(R()*pool.length|0,1)[0];BOARD['k'+q+','+r]=1;}
+ // Up to two water ways, only beside water; the rest hunting and foraging.
+ const wet=DIRS.filter(([q,r])=>nextToWater(q,r)).sort(()=>R()-.5).slice(0,2);
+ const pool=Array.from({length:6-wet.length},(_,i)=>TYPES[i%2]);
+ for(const d of DIRS){const[q,r]=d;BOARD['t'+q+','+r]=wet.includes(d)?TYPES[2]:pool.splice(R()*pool.length|0,1)[0];BOARD['k'+q+','+r]=1;}
 }
-function typeAt(q,r){startingPlaces();return BOARD['t'+q+','+r]??=TYPES[R()*3|0];}
+function typeAt(q,r){startingPlaces();return BOARD['t'+q+','+r]??=nextToWater(q,r)&&ch(.5)?TYPES[2]:TYPES[R()*2|0];}
 const known=(q,r)=>!!BOARD['k'+q+','+r];
 function reveal(q,r){
  typeAt(q,r);BOARD['k'+q+','+r]=1;
@@ -131,16 +134,17 @@ function pickerMarkup(via){
  for(const[dq,dr]of via?[]:DIRS){const e=px(c.q+dq*4,c.r+dr*4);lines+=`<path d="M175 155L${e.x} ${e.y}" class="route-line"/>`;}
  for(let q=-4;q<=4;q++)for(let r=-4;r<=4;r++){
   if(ringOf(q,r)>4)continue;
-  const Q=c.q+q,Rr=c.r+r,p=px(Q,Rr),n=ringOf(q,r),target=via?via.keys.has(Q+','+Rr):n&&(!q||!r||!(q+r)),off=blocked(Q,Rr),ring=ringOf(Q,Rr);
+  const Q=c.q+q,Rr=c.r+r,p=px(Q,Rr),n=ringOf(q,r),lined=via?via.keys.has(Q+','+Rr):n&&(!q||!r||!(q+r)),off=blocked(Q,Rr),ring=ringOf(Q,Rr);
   if(off)continue;
+  const why=lined?routeBlock(via?via.pos:mid,cornerXY(Q,Rr)):null,target=lined&&!why;
   const icon=known(Q,Rr)?TYPE_ICON[typeAt(Q,Rr)]:'';
   const danger=S.danger?.[Q+','+Rr];if(danger)marks+=dangerBadge(p.x+10,p.y-9,danger);
   const me=!n&&!via,text=me?'🚶':ring?icon:'🏠';
   const hit=`<circle cx="${p.x}" cy="${p.y}" r="15" fill="transparent"/>`;
   if(target)dots+=`<g class="corner" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" aria-label="${ring?'Ring '+ring:'Home'}, ${via?'redirect':LENGTHS[n-1]+' away'}${danger?', '+danger:''}" style="cursor:pointer">${hit}<circle class="dot" cx="${p.x}" cy="${p.y}" r="10" fill="#fff" stroke="#a34d32" stroke-width="2"/><text x="${p.x}" y="${p.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#20372e">${text}</text></g>`;
-  else dots+=`<g class="spot" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" aria-label="${ring?'Ring '+ring:'Home'}" style="cursor:pointer">${hit}<circle class="dot" cx="${p.x}" cy="${p.y}" r="10" fill="${me?'#e3ad3c':'#b9c4bb'}" stroke="${me?'#a34d32':'none'}" stroke-width="2"/><text x="${p.x}" y="${p.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#20372e">${text}</text></g>`;
+  else dots+=`<g class="spot" role="button" tabindex="0" data-q="${Q}" data-r="${Rr}" ${why?`data-why="${why}" `:''}aria-label="${ring?'Ring '+ring:'Home'}${why?`, ${why} in the way`:''}" style="cursor:pointer">${hit}<circle class="dot" cx="${p.x}" cy="${p.y}" r="10" fill="${me?'#e3ad3c':'#b9c4bb'}" stroke="${me||why?'#a34d32':'none'}" stroke-width="2"${why?' stroke-dasharray="3 3"':''}/><text x="${p.x}" y="${p.y+3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="#20372e">${text}</text></g>`;
  }
- return `<div class="map-heading"><div><strong>Choose a corner</strong><span class="map-subtitle">🦌 hunt · 🌿 forage · 💧 water · red ring danger</span></div></div><svg class="map-art" viewBox="0 0 350 310" role="group" aria-label="Board">${lines}${dots}${marks}${via?`<g class="here"><circle cx="${175+(via.pos.x-mid.x)*78}" cy="${155+(via.pos.y-mid.y)*78}" r="15" fill="#e3ad3c" stroke="#a34d32" stroke-width="2"/><text x="${175+(via.pos.x-mid.x)*78}" y="${160+(via.pos.y-mid.y)*78}" text-anchor="middle" font-size="14">🚶</text></g>`:''}</svg>`;
+ return `<div class="map-heading"><div><strong>Choose a corner</strong><span class="map-subtitle">🦌 hunt · 🌿 forage · 💧 water · red ring danger</span></div></div><svg class="map-art" viewBox="0 0 350 310" role="group" aria-label="Board">${biomeLayer(mid.x,mid.y,4.8,(x,y)=>({x:175+(x-mid.x)*78,y:155+(y-mid.y)*78}))}${lines}${dots}${marks}${via?`<g class="here"><circle cx="${175+(via.pos.x-mid.x)*78}" cy="${155+(via.pos.y-mid.y)*78}" r="15" fill="#e3ad3c" stroke="#a34d32" stroke-width="2"/><text x="${175+(via.pos.x-mid.x)*78}" y="${160+(via.pos.y-mid.y)*78}" text-anchor="middle" font-size="14">🚶</text></g>`:''}</svg><div class="world-map-key">${biomeKey()}</div>`;
 }
 function showPicker(markup,pick,describe){
  const map=$('journey-map');map.innerHTML=markup;map.hidden=false;
@@ -152,9 +156,10 @@ function showPicker(markup,pick,describe){
    corners.forEach(c=>{c.classList.toggle('selected',c===el);c.setAttribute('aria-pressed',c===el);});
    // Made on first use, after the globe has set up the map.
    if(!confirm){confirm=document.createElement('button');confirm.type='button';confirm.className='map-go';map.append(confirm);}
-   const reach=el.classList.contains('corner'),ring=ringOf(q,r),where=ring?'Ring '+ring:'Home';
+   const reach=el.classList.contains('corner'),ring=ringOf(q,r),where=ring?'Ring '+ring:'Home',land=ring?' · '+biomeAt(q,r):'';
    confirm.disabled=!reach;
-   confirm.textContent=reach?describe(q,r)+(ring?' · '+where:''):where+' · out of reach from here';
+   const why=el.dataset.why,reason=why==='river'?'a river is in the way: cross at a ford':why?'a lake is in the way':'out of reach from here';
+   confirm.textContent=reach?describe(q,r)+(ring?' · '+where+land:''):where+land+' · '+reason;
    confirm.onclick=reach?()=>pick(q,r):null;
   };
   el.onclick=select;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
