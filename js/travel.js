@@ -52,19 +52,19 @@ function showDetourPrompt(index,message=''){
  if(!TRIP)return;
  const prefix=message?`${message}\n`:'';
  TRIP.phase='detours';TRIP.targetIndex=index;
- show(`${heading()}\n${prefix}You arrive at detour ${index+1} of ${TRIP.n}. You can stop to investigate or stay on your route.${slowNote()?'\n'+slowNote():''}`,[
+ show(`${heading()}\n${prefix}You arrive at detour ${index+1} of ${TRIP.n}: ${detourName(TRIP.detours[index])}. You can stop to investigate or stay on your route.${slowNote()?'\n'+slowNote():''}`,[
   ['Take the detour',()=>reachDetour(true)],
   ['Skip it',()=>reachDetour(false)],
   !TRIP.paid&&['Redirect (1 hour)',()=>redirect(false,()=>showDetourPrompt(index,message))]
  ]);
 }
-function heading(){return `Heading to: ${TRIP.known||TRIP.type==='Home'?TRIP.type:'unknown place'}, ${TRIP.k}, ring ${ringOf(TRIP.q,TRIP.r)}.`}
+function heading(){return `Heading to: ${TRIP.type==='Home'?'Home':'the wild'}, ${TRIP.k}, ring ${ringOf(TRIP.q,TRIP.r)}.`}
 function moveToDetour(index,message=''){
  if(!TRIP)return;
  const trip=TRIP,detour=trip.detours?.[index];
  if(!detour){showDetourResults(message||'You have finished the detours.');return;}
  trip.phase='moving-to-detour';trip.targetIndex=index;
- const movingMessage=[heading(),message,`Walking to detour ${index+1} of ${trip.n}…`,slowNote()].filter(Boolean).join('\n');
+ const movingMessage=[heading(),message,`Walking to detour ${index+1} of ${trip.n}…`,aheadNote(trip,index),slowNote()].filter(Boolean).join('\n');
  noteScreen(movingMessage,()=>moveToDetour(index,'You resume your journey.'));
  renderHud();renderPack();renderWorldMap(trip);
  $('msg').textContent=movingMessage;
@@ -105,10 +105,10 @@ function setOut(backFn){
  ACTIVE_SCREEN.resume=()=>setOut(back);
  showPicker(pickerMarkup(),pickCorner,(q,r)=>{
   const c=here();
-  return `Set off · ${LENGTHS[ringOf(q-c.q,r-c.r)-1]} · ${!ringOf(q,r)?'Home':known(q,r)?typeAt(q,r).toLowerCase():'unknown place'}`;
+  return{action:'Set off',distance:LENGTHS[ringOf(q-c.q,r-c.r)-1]};
  });
 }
-function pickCorner(q,r){leg(q,r,ringOf(q,r)?typeAt(q,r):'Home');}
+function pickCorner(q,r){leg(q,r,ringOf(q,r)?'Wild':'Home');}
 // Diamond: the 500 m grid segment nearest you (just ahead on a tie) and the corner either side.
 function diamond(pos,to){
  const dx=to.x-pos.x,dy=to.y-pos.y,len=Math.hypot(dx,dy)||1,at={x:pos.x+dx/len*.001,y:pos.y+dy/len*.001};
@@ -123,14 +123,14 @@ function diamond(pos,to){
 function redirect(free,backFn){
  const t=TRIP,pos={...t.travellerPoint};
  const corners=diamond(pos,t.toPoint).filter(([q,r])=>!(q===t.q&&r===t.r)&&!blocked(q,r));
- show(`Tap a corner to redirect to. ${free?'It costs no time.':'It costs 1 hour and is your one paid redirect.'}`,[['Back',backFn]]);
+ show(`Tap a corner to redirect to. ${free?'It costs no time.':'It costs 1 hour and is your one paid redirect.'}${t.quarry?.length?' You will lose the tracks you are following.':''}`,[['Back',backFn]]);
  ACTIVE_SCREEN.resume=()=>redirect(free,backFn);
  const c={q:corners[0][0],r:corners[0][1]};
  showPicker(pickerMarkup({c,pos,keys:new Set(corners.map(x=>x.join()))}),(q,r)=>{
   const end=cornerXY(q,r),dist=Math.hypot(end.x-pos.x,end.y-pos.y);
   if(!free)S.t+=1;
-  leg(q,r,typeAt(q,r),{point:pos,dist,paid:t.paid||!free,path:[...(t.path||[t.fromPoint]),pos]});
- },(q,r)=>{const end=cornerXY(q,r);return `Redirect here · ${Math.round(Math.hypot(end.x-pos.x,end.y-pos.y)*1000)} m`;});
+  leg(q,r,ringOf(q,r)?'Wild':'Home',{point:pos,dist,paid:t.paid||!free,path:[...(t.path||[t.fromPoint]),pos]});
+ },(q,r)=>{const end=cornerXY(q,r);return{action:'Redirect here',distance:`${Math.round(Math.hypot(end.x-pos.x,end.y-pos.y)*1000)} m`};});
 }
 function leg(q,r,type,via){
  // Leaving the current location is committed only after the destination is chosen.
@@ -148,7 +148,7 @@ function leg(q,r,type,via){
  const threat=ring?S.threats[key]:null;
  // A threat already marked on your map counts as warned, with no second warning.
  const marked=!!threat&&S.danger?.[key]===threat;
- WORLD.detours ||= [];WORLD.nextLegId=(WORLD.nextLegId||0)+1;const legId=WORLD.nextLegId;const detours=Array.from({length:n},(_,index)=>{const f=(index+1)/(n+1);let point;point={x:fromPoint.x+(toPoint.x-fromPoint.x)*f,y:fromPoint.y+(toPoint.y-fromPoint.y)*f};return{legId,index,fraction:f,x:point.x,y:point.y,status:'pending'};});TRIP={full,min:full*.75,paid:via?.paid,path:via?.path,known:known(q,r),q,r,k,type,n,from,to,fromPoint,toPoint,threat,warnAt:threat&&!marked&&ch(ENC.warn/100)?(R()*n|0):-1,i:0,taken:0,warned:marked,extra:0,bonus:0,elapsed:0,phase:'travel',legId,detours,travellerPoint:{...fromPoint},progressFraction:0};
+ WORLD.detours ||= [];WORLD.nextLegId=(WORLD.nextLegId||0)+1;const legId=WORLD.nextLegId;const detours=Array.from({length:n},(_,index)=>{const f=(index+1)/(n+1);let point;point={x:fromPoint.x+(toPoint.x-fromPoint.x)*f,y:fromPoint.y+(toPoint.y-fromPoint.y)*f};return{legId,index,fraction:f,x:point.x,y:point.y,status:'pending',...newDetour()};});TRIP={full,min:full*.75,paid:via?.paid,path:via?.path,q,r,k,type,n,from,to,fromPoint,toPoint,threat,i:0,taken:0,warned:marked,elapsed:0,phase:'travel',legId,detours,travellerPoint:{...fromPoint},progressFraction:0};
  showTravel();
 }
 function showWarning(){
@@ -166,40 +166,52 @@ function reachDetour(take){
  if(take)t.taken++;
  const step=((t.min??LEG[t.k].min)+(take?(t.full??LEG[t.k].km)-(t.min??LEG[t.k].min):0))/t.n*(1+.25*load());
  t.elapsed+=step;S.t+=step;
- if(take&&j===t.warnAt&&light()){t.warned=true;return showWarning();}
  if(take){
   if(!light())return advanceTrip('It is too dark to find anything at this detour.');
-  const before={...H},found=findTripReward();
+  const before={...H},found=visitDetour(detour);
+  if(found===null)return showWarning();
   return fit(before,()=>advanceTrip(found),found);
  }
  advanceTrip(!light()?'You keep to the route. It is too dark to find anything.':'You keep to the route.');
 }
-function findTripReward(){
- const type=TRIP.type;
- const none=()=>'Nothing this time.';
- const pool=()=>pick([()=>(H.spear++,'🔱 You find a flint spear.'),()=>(H.gold++,'🪙 You find 1 gold.'),none])();
- if(type==='Home'||!TRIP.known)return pool();
- if(type==='Water Way')return pick([()=>(H.bait+=3,'🪱 3 live bait.'),()=>(H.cord++,'🧵 1 cord.'),pool])();
- if(type==='Forage site')return pick([()=>(H.cord++,'🧵 1 cord.'),()=>(H.farrows+=2,'🏹 2 arrows.'),()=>(H.shoots+=2,'🎋 2 straight shoots.'),()=>(H.flint++,'🪨 1 flint.'),pool])();
- return pick([()=>(TRIP.extra=(TRIP.extra||0)+1,'Tracks of a second quarry.'),()=>(TRIP.bonus=.1,'A good vantage: +10 on your first shot.'),pool])();
+// ---- Detour types: each happens a third of the time. The type is visible from setting out. ----
+const DETOUR_TYPES=['tracks','forage','info'];
+// What a forage detour can show: item and amount.
+const DETOUR_ITEMS=[['wood',1],['fibre',1],['shoots',1],['flint',1],['fruit',1],['cord',1],['farrows',2],['bait',3]];
+const newDetour=()=>{const type=pick(DETOUR_TYPES);if(type!=='forage')return{type};const[item,count]=pick(DETOUR_ITEMS);return{type,item,count};};
+const itemName=k=>k==='farrows'?'arrows':k==='bait'?'live bait':ITEM_NAME[k]||k;
+const detourName=d=>d.type==='tracks'?'animal tracks':d.type==='forage'?`forage (${itemName(d.item)})`:'information';
+const detourIcon=d=>d.type==='tracks'?'🐾':d.type==='forage'?ICON[d.item]:d.type==='info'?'❓':d.index+1;
+const aheadNote=(t,from)=>t.detours?.length>from?'Ahead: '+t.detours.slice(from).map(detourName).join(', ')+'.':'';
+const randomQuarry=()=>{const x=R();return x<.3?'duck':x<.5?'hare':x<.8?'deer':'boar';};
+// Applies a detour's result. Returns null when it should raise the threat warning instead.
+function visitDetour(d){
+ const t=TRIP;
+ if(d.type==='tracks'){
+  const quarry=randomQuarry();(t.quarry||=[]).push(quarry);
+  return `🐾 ${quarry[0].toUpperCase()+quarry.slice(1)} tracks. They lead to your destination.`;
+ }
+ if(d.type==='forage'){
+  const secret=pick(['wood','fibre','shoots','flint','fruit']);
+  H[d.item]+=d.count;H[secret]+=1;
+  return `You find ${ICON[d.item]} ${d.count} ${itemName(d.item)} and ${ICON[secret]} 1 ${itemName(secret)}.`;
+ }
+ if(t.threat&&!t.warned){t.warned=true;return null;}
+ return t.threat?`❓ You already know about the ${t.threat} at your destination.`:'❓ No sign of danger at your destination.';
 }
 function arrive(lastDetourMessage=''){
  const t=TRIP;
  if(!t.n)S.t+=t.min*(1+.25*load());
  if(t.q===0&&t.r===0){TRIP=null;return walkHome();}
- const origin=here();
  if(WORLD&&t.toPoint){let found=WORLD.nodes.find(n=>Math.hypot(n.x-t.toPoint.x,n.y-t.toPoint.y)<.05);let id;if(found){id=found.id;}else{id=WORLD.nodes.length;WORLD.nodes.push({id,q:t.q,r:t.r,x:t.toPoint.x,y:t.toPoint.y,label:t.type,type:t.type});}if(WORLD.currentId!==id){if(t.v===0)WORLD.edges.push({from:WORLD.currentId,to:id,kind:'arc',radius:t.from,startAngle:t.fromBearing,delta:t.toBearing-t.fromBearing});else WORLD.edges.push({from:WORLD.currentId,to:id,kind:'line',path:t.path});}WORLD.currentId=id;}
  
  const perfect=ch(.25);
- const key=t.q+','+t.r,back=origin.q===t.q&&origin.r===t.r,learned=back?(typeAt(t.q,t.r),BOARD['k'+key]=1,''):reveal(t.q,t.r);
- L={key,type:t.type,perfect,threat:t.threat,warned:t.warned,snap:{...H},searches:S.searched?.[key]||0,bhp:3,prey:[],bonus:t.bonus,fire:false};
- if(t.type==='Hunting ground'){
-  const one=()=>{const x=R();return{q:x<.3?'duck':x<.5?'hare':x<.8?'deer':'boar',hits:0}};
-  L.prey=[one()];for(let i=0;i<(t.extra||0);i++)L.prey.push(one());
- }
+ const key=t.q+','+t.r;
+ L={key,type:t.type,perfect,threat:t.threat,warned:t.warned,snap:{...H},searches:S.searched?.[key]||0,bhp:3,prey:[],fire:false};
+ L.prey=(t.quarry||[]).map(q=>({q,hits:0}));
  L.prey.unshift(...(S.moved?.[key]||[]));
  TRIP=null;
- const arrival=`You arrive at the ${L.type.toLowerCase()}.${perfect?' A perfect arrival.':''}`+learned;
+ const arrival=`You arrive in the wild.${perfect?' A perfect arrival.':''}`+`\nForaging gives ${biomeGives(t.q,t.r)}.`+(nextToWater(t.q,t.r)?'\nYou can fish here.':'')+(t.quarry?.length?`\nYou have tracked ${t.quarry.map(q=>'a '+q).join(' and ')} here.`:'');
  if(L.threat&&perfect&&L.warned&&light())return surprise(arrival);
  site(arrival);
 }

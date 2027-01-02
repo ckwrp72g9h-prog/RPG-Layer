@@ -6,6 +6,7 @@ The scripts are plain (not modules) and share one global scope, so their order i
 
 | File | Contents |
 |---|---|
+| `CLAUDE.md` | Working instructions for Claude Code |
 | `index.html` | Game page and script order |
 | `css/style.css` | Layout and styling |
 | `css/animations.css` | Route animation and reduced motion |

@@ -45,7 +45,7 @@ function paintMsg(msg){
   if(b===undefined)d.textContent=a;else d.append(Object.assign(document.createElement('b'),{textContent:a}),b);return d;}));
 }
 function show(msg,opts){
- setView('');const listAt=$('opts').scrollTop;
+ setView('');mapOpen=false;const listAt=$('opts').scrollTop;
  if(String(msg).includes('across the line'))requestAnimationFrame(()=>$('opts').scrollTop=listAt);
  DROP_SESSION=null;
  const choices=opts.filter(Boolean);ACTIVE_SCREEN={msg,opts:choices,resume:null};

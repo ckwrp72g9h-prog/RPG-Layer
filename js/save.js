@@ -12,6 +12,9 @@ function loadGame(){
   // Pre-board saves: stash and upgrades stay; a journey in progress ends.
   if(d.version<4){if(TRIP||L||S.home>.001)return false;WORLD=null;}
   if(WORLD)WORLD.detours ||= [];
+  // Forage sites, hunting grounds and water ways from older saves are now plain wild places.
+  const wild=o=>{if(o&&['Forage site','Hunting ground','Water Way'].includes(o.type))o.type='Wild';};
+  [L,TRIP,...(WORLD?.nodes||[])].forEach(wild);
   if(d.version<3){S.t*=4;if(TRIP)TRIP.elapsed*=4;store();}
   // Bring forward saved journeys made by earlier prototype builds.
   if(TRIP&&TRIP.fromPoint&&TRIP.toPoint){
@@ -28,6 +31,8 @@ function loadGame(){
    if(!Number.isFinite(TRIP.progressFraction))TRIP.progressFraction=previous?.fraction??0;
    if(TRIP.phase==='moving-to-detour'&&!Number.isInteger(TRIP.targetIndex))TRIP.targetIndex=TRIP.i;
   }
+  // Detours on a journey saved before they had types are given one.
+  TRIP?.detours?.forEach(d=>{if(!d.type)Object.assign(d,newDetour());});
   return true;
  }catch(e){return false;}
 }

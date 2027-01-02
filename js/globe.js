@@ -3,10 +3,12 @@
 const box=document.getElementById('journey-map'),NS='http://www.w3.org/2000/svg';
 let worldView=null;
 // Kept out here so zoom survives the map being redrawn.
-const ZOOMS=[1,1.5,2,3];
-let zoom=1,level=1,stopZoom=()=>{};
-// Journeys pick their own zoom; other maps keep the one you chose.
-let chosen=1,legZoom=1,legKey=null;
+const ZOOMS=[.4,.56,.75,1,1.5,2,3];
+// The starting zoom shows every move, about 5 km across. The globe squeezes its rim, so it starts a little closer.
+const fit=()=>flat?.56:.75;
+let zoom=null,level=1,stopZoom=()=>{};
+// Every map uses the zoom you chose, or the starting one until you choose.
+let chosen=null,legKey=null;
 const clamp=z=>Math.min(ZOOMS.at(-1),Math.max(ZOOMS[0],z));
 // Calls step with 0..1 (eased) over 250ms, and returns a way to stop it.
 function tween(step){
@@ -18,16 +20,20 @@ function tween(step){
  return()=>cancelAnimationFrame(frame);
 }
 const R=200,D=1.8,SEA=195,F=SEA*Math.sqrt(D*D-1);
+// The flat map choice is remembered separately from the game save.
+const FLAT_KEY='deadReckoningMapFlat';
+let flat=false;
+try{flat=localStorage.getItem(FLAT_KEY)==='1';}catch(e){}
 function globe(svg){
  if(svg.dataset.globe)return;svg.dataset.globe=1;
  stopZoom();
  const leg=svg.dataset.leg&&svg.dataset.leg+':'+svg.dataset.span;
- // A new leg zooms to fit its length: close for 500 m, wide for 2 km.
- if(leg&&leg!==legKey){worldView=null;legKey=leg;legZoom=clamp(130/(+svg.dataset.span||130));}
- level=leg?legZoom:chosen;
+ if(leg&&leg!==legKey){worldView=null;legKey=leg;}
+ level=chosen??fit();
+ zoom??=level;
  // Each new walk starts centred on you, even if you dragged the map while stopped.
  if(svg.dataset.walking)worldView=null;
- const setLevel=z=>{level=clamp(z);if(leg)legZoom=level;else chosen=level;};
+ const setLevel=z=>{level=chosen=clamp(z);};
  const world=svg.dataset.scale!==undefined,[x0,y0,w,h]=svg.getAttribute('viewBox').split(' ').map(Number),cx=x0+w/2,cy=world?y0+h/2:155;
  svg.setAttribute('viewBox',`${cx-200} ${cy-200} 400 400`);
  const el=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const k in attrs)n.setAttribute(k,attrs[k]);return n;};
@@ -77,11 +83,15 @@ function globe(svg){
  // middle of the screen is bent, so the map has no underside and never turns.
  const HORIZON=R*Math.acos(1/D);
  const lens=(dx,dy)=>{const d=Math.hypot(dx,dy),t=d/R,c=Math.cos(t),rho=F*Math.sin(t)/(D-c),k=d?rho/d:F/(D-1)/R;
+  // Flat: the same magnification everywhere, matching the middle of the globe.
+  if(flat){const m=F/(D-1)/R;return{x:cx+dx*m,y:cy+dy*m,seen:d<HORIZON,across:m,along:m};}
   return{x:cx+dx*k,y:cy+dy*k,seen:d<HORIZON,across:k,along:Math.max(0,F*(D*c-1)/((D-c)*(D-c))/R)};};
  for(const f of found)paths.push({p:f.p,pts:f.flat});
  const grid=el('path',{fill:'none',stroke:'#8ba18b','stroke-width':.6,opacity:.35});
  svg.prepend(grid);
- svg.prepend(el('circle',{cx,cy,r:SEA,fill:'var(--land)',stroke:'#8ba18b','stroke-width':2}));
+ const round=el('circle',{cx,cy,r:SEA,fill:'var(--land)',stroke:'#8ba18b','stroke-width':2});
+ const square=el('rect',{x:cx-200,y:cy-200,width:400,height:400,fill:'var(--land)'});
+ svg.prepend(square,round);
  let dragged=world&&worldView?.key===key,pan=dragged?worldView.pan:[cx-O[0],cy-O[1]];
  const trace=pts=>{let d='',pen=false;for(const[x,y]of pts){const v=lens((x+pan[0]-cx)*zoom,(y+pan[1]-cy)*zoom);if(v.seen){d+=`${pen?'L':'M'}${v.x.toFixed(1)} ${v.y.toFixed(1)}`;pen=true;}else pen=false;}return d;};
  // Points past the horizon are pulled back to it, so edge shapes stay closed.
@@ -90,12 +100,14 @@ function globe(svg){
   return'M'+pts.map(([a,b])=>{let dx=(a+pan[0]-cx)*zoom,dy=(b+pan[1]-cy)*zoom;const k=Math.min(1,HORIZON*.999/(Math.hypot(dx,dy)||1)),v=lens(dx*k,dy*k);return`${v.x.toFixed(1)} ${v.y.toFixed(1)}`;}).join('L')+'Z';
  };
  function draw(){
+  square.style.display=flat?'':'none';round.style.display=flat?'none':'';
   if(me&&!dragged){const[x,y]=at(me.n);pan=[cx-x,cy-y];}
   // square grid that repeats for ever in every direction
   const STEP=25,wrap=v=>((v%STEP)+STEP)%STEP,x0=cx-pan[0],y0=cy-pan[1];
   let lines='';
-  for(let v=-200;v<=200;v+=STEP){
-   const x=x0+v-wrap(x0),y=y0+v-wrap(y0),run=Array.from({length:41},(_,i)=>i*10-200);
+  const far=Math.ceil(200/Math.min(1,zoom)/STEP)*STEP;
+  for(let v=-far;v<=far;v+=STEP){
+   const x=x0+v-wrap(x0),y=y0+v-wrap(y0),run=Array.from({length:far/5+1},(_,i)=>i*10-far);
    lines+=trace(run.map(u=>[x,y0+u]))+trace(run.map(u=>[x0+u,y]));
   }
   grid.setAttribute('d',lines||'M0 0');
@@ -108,7 +120,8 @@ function globe(svg){
    const fade=n.classList.contains('old-detour')?Math.min(1,Math.max(0,(zoom-1)/.5)):1;
    g.style.opacity=fade;g.style.display=v.seen&&fade?'':'none';
    // markers shrink towards the rim but always stay round and upright
-   const k=Math.pow(v.along,.7)*Math.pow(v.across,.3);
+   // and a little smaller when zoomed out, so neighbours stay apart
+   const k=Math.pow(v.along,.7)*Math.pow(v.across,.3)*Math.min(1,Math.sqrt(zoom));
    g.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${k}) translate(${-a[0]} ${-a[1]})`);
   }
  }
@@ -166,8 +179,13 @@ let stopPan=()=>{};
  centre.type='button';centre.className='map-centre';centre.setAttribute('aria-label','Recentre map');centre.title='Recentre map';
  centre.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
  centre.onclick=recentre;
+ const shape=document.createElement('button');
+ shape.type='button';shape.className='map-shape';shape.setAttribute('aria-label','Globe effect');shape.title='Globe effect on or off';
+ shape.setAttribute('aria-pressed',!flat);
+ shape.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>';
+ shape.onclick=()=>{flat=!flat;try{localStorage.setItem(FLAT_KEY,flat?'1':'0');}catch(e){}shape.setAttribute('aria-pressed',!flat);if(chosen===null){stopZoom();zoom=level=fit();controls.sync();}draw();};
  const controls=zoomButtons(draw,setLevel);
- box.append(info,centre,controls,card);
+ box.append(info,centre,shape,controls,card);
  if(zoom!==level){const from=zoom;stopZoom=tween(e=>{zoom=e===1?level:from*(level/from)**e;draw();});}
 }
 function zoomButtons(draw,setLevel){

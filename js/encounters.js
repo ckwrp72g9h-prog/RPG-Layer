@@ -38,22 +38,26 @@ function surprise(msg){
 }
 function act(cost,msg){S.t+=cost;if(L.threat&&S.t-cost<11.999){if(L.threat==='bear'||forced()||loot())return fight(msg);}site(msg)}
 const leave=f=>()=>L.threat&&light()&&(L.threat==='bear'||forced()||loot())?fight('You cannot slip past.'):f();
-function site(msg){const q=L.prey[0],search=L.type==='Forage site',full=over()>12;
- show(full?`${msg}\nYour pack is too full to carry. Drop something before you leave.`:[msg,L.type==='Water Way'&&!(H.rod&&S.lines)&&'Fishing needs a rod and a line.',L.prey.length&&!(hasBow()&&S.iron+H.farrows>0)&&'Hunting needs a bow and arrows.',slowNote()].filter(Boolean).join('\n'),[
+function site(msg){const q=L.prey[0],wet=nextToWater(...L.key.split(',').map(Number)),full=over()>12;
+ show(full?`${msg}\nYour pack is too full to carry. Drop something before you leave.`:[msg,wet&&!(H.rod&&S.lines)&&'Fishing needs a rod and a line.',L.prey.length&&!(hasBow()&&S.iron+H.farrows>0)&&'Hunting needs a bow and arrows.',slowNote()].filter(Boolean).join('\n'),[
   ...L.prey.map((q,i)=>fits(PREY[q.q][L.perfect?'sp':'st'])&&hasBow()&&S.iron+H.farrows>0&&[`Stalk the ${q.q}${L.prey.filter(o=>o.q===q.q).length>1?` (${i+1})`:''}`,()=>{L.prey.splice(i,1);L.prey.unshift(q);S.t+=PREY[q.q][L.perfect?'sp':'st'];return startHunt()}]),
-  search&&['Forage',()=>L.searches>=3?site('This site is picked clean.'):!fits(.5)?site('There is not enough daylight left to forage.'):forage()],
-  L.type==='Water Way'&&fits(1)&&S.lines>0&&H.rod>0&&['Cast a line',cast],
+  ['Forage',()=>L.searches>=4?site('This site is picked clean.'):!light()?site('There is not enough daylight left to forage.'):forage()],
+  wet&&fits(1)&&S.lines>0&&H.rod>0&&['Cast a line',cast],
   !L.fire&&H.wood>=1&&['Build a campfire (1 wood)',()=>{H.wood-=1;L.fire=true;act(.5,'The fire catches.')}],
   L.fire&&H.raw>0&&fits(.5)&&['Cook your catch',chooseCook],
   fits(.5)&&S.salt>0&&H.raw+H.ready>H.salted&&['Salt your meat and fish',chooseSalt],
   MAKE.some(craftable)&&['Craft',craft],
   S.t>=8.999&&['Sleep',()=>L.threat&&!light()?fight('As you settle down to sleep, you are attacked.'):leave(sleepPrompt)()],
   !full&&['Move on',leave(moveOn)]])}
-function forage(){const n=L.searches++;(S.searched||={})[L.key]=L.searches;const before={...H},got={};
+const BIOME_ITEM={'Forest':'wood','Marsh':'fibre','Thicket':'shoots','Rocky hills':'flint','Meadow':'fruit'};
+const ITEM_NAME={fibre:'plant fibre',shoots:'straight shoots'};
+const biomeGives=(q,r)=>{const k=BIOME_ITEM[biomeAt(q,r)];return ITEM_NAME[k]||k};
+function forage(){L.searches++;(S.searched||={})[L.key]=L.searches;const before={...H},got={};
  const add=(k,v)=>{if(v){H[k]+=v;got[k]=(got[k]||0)+v}};
- for(let i=0;i<2;i++){const w=['wood','fibre','shoots','flint'][R()*4|0];add(w,w==='flint'?(ch([.5,.35,.2][n])?1:0):[2,1,1][n])}
- if(ch(.25))add('fruit',1);if(ch(.05))add('gold',1);
- const names={fibre:'plant fibre',shoots:'straight shoots'},parts=Object.entries(got).map(([k,v])=>`${ICON[k]} ${v} ${names[k]||k}`),last=parts.pop();
- const m=last?`You gather ${parts.length?parts.join(', ')+' and ':''}${last}.`:'You find nothing.';fit(before,()=>act(.5,m),m)}
+ // One of the biome's own item, plus one from the general pool with equal chances.
+ add(BIOME_ITEM[biomeAt(...L.key.split(',').map(Number))],1);
+ add(pick(['wood','fibre','shoots','flint','fruit']),1);
+ const parts=Object.entries(got).map(([k,v])=>`${ICON[k]} ${v} ${ITEM_NAME[k]||k}`),last=parts.pop();
+ const m=`You gather ${parts.length?parts.join(', ')+' and ':''}${last}.`;fit(before,()=>act(0,m),m)}
 function cast(){S.t+=1;const bait=H.bait>0;if(bait)H.bait--;if(!bait&&!ch(.6))return act(0,'No bite.');
  const big=ch(.3);show(`A ${big?'large':'small'} fish bites.`,[['Reel in',()=>{if(ch(big?.35:.1)){S.lines--;act(0,'The line breaks.')}else{const before={...H};H.raw+=big?1:.5;fit(before,()=>act(0,'Landed.'),'Landed.')}}],['Let go',()=>act(0,'You let it go.')]])}
